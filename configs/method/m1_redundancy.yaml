@@ -1,0 +1,7 @@
+_base_: ../alfworld_pilot.yaml
+method: m1_redundancy
+llm: {backend: hf_peft}
+credit:
+  name: chain
+  modules: [episode_gate, invalid_filter, redundancy]
+train: {enabled: true, loss: kl_sd}

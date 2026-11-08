@@ -1,0 +1,7 @@
+_base_: ../alfworld_pilot.yaml
+method: b3_sd_invalid
+llm: {backend: hf_peft}
+credit:
+  name: chain
+  modules: [episode_gate, invalid_filter]
+train: {enabled: true, loss: kl_sd}

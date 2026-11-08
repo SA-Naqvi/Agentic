@@ -1,0 +1,5 @@
+_base_: ../alfworld_pilot.yaml
+method: b1_reflection
+credit: {name: episode_gate}
+train: {enabled: false}
+memory: {enabled: true, max_per_type: 5}

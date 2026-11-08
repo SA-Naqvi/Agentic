@@ -1,0 +1,8 @@
+_base_: ../alfworld_pilot.yaml
+method: m2_prefix_rescue
+llm: {backend: hf_peft}
+credit:
+  name: chain
+  modules: [prefix_rescue, invalid_filter]
+  prefix_rescue: {q: 0.3, min_confidence: 0.0, correction: false, gamma: 0.5, n_hint_paraphrases: 3}
+train: {enabled: true, loss: kl_sd}

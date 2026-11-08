@@ -1,0 +1,7 @@
+_base_: ../alfworld_pilot.yaml
+method: b4_naive_dropin
+llm: {backend: hf_peft}
+credit:
+  name: chain
+  modules: [naive_dropin, invalid_filter]
+train: {enabled: true, loss: kl_sd}

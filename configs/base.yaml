@@ -1,0 +1,68 @@
+# Base config. Every run merges: base.yaml -> env/pilot yaml -> method/*.yaml -> CLI overrides.
+# Fill the `server_check` block from `python scripts/check_server.py` output (Phase 0, §2.1).
+
+seed: 0
+run_name: null            # auto: <method>_s<seed>_o<order>
+out_dir: runs
+
+llm:
+  backend: openai_server  # openai_server | hf_peft
+  model_name: Qwen/Qwen3-8B
+  hf_revision: main       # pin the exact commit hash once downloaded
+  enable_thinking: false
+  temperature: 0.7
+  max_new_tokens: 256
+  openai_server:
+    base_url: http://localhost:1235/v1
+    api_key: local
+    model: null           # null -> first id from GET /v1/models
+    timeout_s: 120
+    thinking_off_method: chat_template_kwargs   # chat_template_kwargs | no_think_suffix | both
+    supports_logprobs: unknown                  # fill from check_server.py: true | false
+    supports_seed_determinism: unknown
+    choice_method: auto   # auto | first_token_logprobs | sample
+    choice_samples: 5     # k for the sample-based fallback
+    choice_sample_temperature: 0.7
+  hf_peft:
+    load_in_4bit: true
+    bnb_quant_type: nf4
+    bnb_double_quant: true
+    compute_dtype: bfloat16
+    attn_implementation: sdpa
+    gradient_checkpointing: true
+    lora:
+      r: 16
+      alpha: 32
+      dropout: 0.05
+      target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+server_check: {}          # written by scripts/check_server.py --write-config
+
+agent:
+  react: true             # "Thought: ... / Action: ..." output format
+  history_k: 8            # keep last K turns + task description
+  show_admissible: true   # list admissible actions in the prompt
+  max_steps: 50           # per-episode step budget
+
+credit:
+  name: episode_gate
+  normalize: tokens       # tokens | weighted_tokens  (see oattt/train/losses.py)
+
+train:
+  enabled: false
+  loss: nll               # nll | kl_sd
+  lr: 1.0e-5
+  weight_decay: 0.0
+  steps_per_task: 2
+  grad_clip: 1.0
+  max_turns_per_step: 64
+  kl_to_base: 0.0         # optional regularizer (risk table: instability)
+
+stream:
+  n_tasks: 300
+  order_seed: 0
+  probe_every: 50
+  probe_size: 30
+
+logging:
+  wandb: false

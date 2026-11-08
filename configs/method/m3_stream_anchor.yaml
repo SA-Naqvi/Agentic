@@ -1,0 +1,8 @@
+_base_: ../alfworld_pilot.yaml
+method: m3_stream_anchor
+llm: {backend: hf_peft}
+credit:
+  name: chain
+  modules: [stream_anchor, invalid_filter]
+  stream_anchor: {m: 3, tau: 1.0, gamma: 0.95, eps: 1.0e-6, require_cross_task: true}
+train: {enabled: true, loss: kl_sd}

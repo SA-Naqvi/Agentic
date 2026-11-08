@@ -1,0 +1,5 @@
+_base_: ../alfworld_pilot.yaml
+method: b2_episode_gate
+llm: {backend: hf_peft}
+credit: {name: episode_gate}
+train: {enabled: true, loss: nll}

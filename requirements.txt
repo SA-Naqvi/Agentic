@@ -1,0 +1,14 @@
+# core (frozen runs, tests)
+pyyaml>=6.0
+requests>=2.31
+numpy>=1.26
+pytest>=8.0
+matplotlib>=3.8
+# training backend (Phase 2+)
+torch>=2.3
+transformers>=4.51      # Qwen3 support
+peft>=0.11
+bitsandbytes>=0.43
+accelerate>=0.30
+# environment
+alfworld>=0.3.5         # pulls textworld; `alfworld-download` for data. Planner expert: pip install "alfworld[full]"

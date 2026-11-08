@@ -1,0 +1,4 @@
+_base_: ../alfworld_pilot.yaml
+method: b0_frozen
+credit: {name: episode_gate}
+train: {enabled: false}

@@ -1,0 +1,25 @@
+_base_: [base.yaml, "?server_check.yaml"]   # server_check.yaml is written by scripts/check_server.py
+
+env:
+  name: alfworld
+  data_dir: null          # null -> $ALFWORLD_DATA
+  split: train            # train | valid_seen | valid_unseen
+  task_types: all         # or a list of the six ALFWorld task types
+  expert_type: handcoded  # handcoded | planner  (oracle only)
+  state_abstraction: coarse   # coarse (strip instance ids) | fine
+
+oracle:
+  enabled: true           # EVAL ONLY. Annotations go to logs, never to credit modules.
+  mode: replay            # replay (always works, O(T^2)) | plan_length (if expert_plan gives a full plan)
+  max_expert_steps: 60
+  tstar_jump: 2           # true t*: first step with dC >= this, or goal unreachable
+
+pilot:
+  n_tasks: 300
+  anchor_m: 3
+  prefix_q: 0.3
+  # Decision-gate thresholds. FIX THESE BEFORE LOOKING AT RESULTS (pre-registration, plan §5).
+  gate:
+    anchor_min: 0.20       # metric 4 below this -> RQ1 becomes analysis only
+    safe_min: 0.60         # metric 2 (t_hat <= t*) below this -> prefix rescue only, no correction
+    motivation_min: 0.15   # metrics 1 and 3 both below this -> rethink before Phase 3
