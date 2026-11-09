@@ -17,9 +17,25 @@ SYSTEM_ACT = (
 )
 
 
+# Fixed, task-agnostic game rules (same for every method). Without them a small model keeps trying
+# impossible actions (e.g. heating on a stoveburner) and burns the step budget.
+RULES_HINT = (
+    "\nGame rules:\n"
+    "- To see inside a closed container (cabinet, drawer, fridge, microwave, safe, ...) you must "
+    "go to it and open it. Opening is only needed once; do not re-check places you already searched.\n"
+    "- To pick something up: 'take <obj> from <place>'. To put it down: 'put <obj> in/on <place>'. "
+    "You can carry one object at a time.\n"
+    "- Cool an object with the fridge: 'cool <obj> with fridgeN' (go to the fridge first).\n"
+    "- Heat an object with the microwave: 'heat <obj> with microwaveN' (go to the microwave first).\n"
+    "- Clean an object with the sink: 'clean <obj> with sinkbasinN' (go to the sink first).\n"
+    "- To examine something under light, use the desklamp: 'use desklampN' while holding or next to the object.\n"
+    "- Stay on task and prefer actions that make progress; do not repeat an action that had no effect."
+)
+
+
 def build_messages(task_desc: str, history: list[tuple[str, str]], obs: str,
                    admissible: list[str], history_k: int = 8, react: bool = True,
-                   show_admissible: bool = True) -> list[dict]:
+                   show_admissible: bool = True, rules_hint: bool = False) -> list[dict]:
     """history: list of (action, resulting observation) for previous turns."""
     lines = [f"Task description:\n{task_desc}"]
     recent = history[-history_k:] if history_k > 0 else []
@@ -33,7 +49,7 @@ def build_messages(task_desc: str, history: list[tuple[str, str]], obs: str,
     if show_admissible and admissible:
         lines.append("Admissible actions:\n" + "\n".join(f"- {a}" for a in admissible))
     return [
-        {"role": "system", "content": SYSTEM_REACT if react else SYSTEM_ACT},
+        {"role": "system", "content": (SYSTEM_REACT if react else SYSTEM_ACT) + (RULES_HINT if rules_hint else "")},
         {"role": "user", "content": "\n\n".join(lines)},
     ]
 

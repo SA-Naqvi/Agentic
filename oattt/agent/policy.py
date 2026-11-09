@@ -26,7 +26,8 @@ def run_episode(env, backend, task: Task, cfg: dict, seed: int,
     key = env.state_key()
     for t in range(a["max_steps"]):
         msgs = build_messages(task_desc, history, obs if t > 0 else "(see task description)",
-                              admissible, a["history_k"], a["react"], a["show_admissible"])
+                              admissible, a["history_k"], a["react"], a["show_admissible"],
+                              a.get("rules_hint", False))
         out = backend.chat(msgs, max_tokens=L["max_new_tokens"], temperature=L["temperature"],
                            seed=derive_seed(seed, task.task_id, t))
         action, valid = match_admissible(parse_action(out.text), admissible)

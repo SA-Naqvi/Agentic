@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import re
+import time
 from collections import Counter
 from typing import Optional
 
@@ -28,6 +29,8 @@ class OpenAIServerBackend:
         self.base_url = s["base_url"].rstrip("/")
         self.headers = {"Authorization": f"Bearer {s.get('api_key', 'local')}"}
         self.timeout = s.get("timeout_s", 120)
+        self.retries = int(s.get("retries", 4))
+        self.retry_wait = float(s.get("retry_wait_s", 5))
         self.thinking_off = s.get("thinking_off_method", "chat_template_kwargs")
         self.enable_thinking = cfg["llm"].get("enable_thinking", False)
         self.supports_logprobs = s.get("supports_logprobs", "unknown")
@@ -62,11 +65,19 @@ class OpenAIServerBackend:
     def raw_chat(self, messages, max_tokens=256, temperature=0.0, seed=None,
                  logprobs=False, top_logprobs=0) -> dict:
         body = self._payload(messages, max_tokens, temperature, seed, logprobs, top_logprobs)
-        r = requests.post(f"{self.base_url}/chat/completions", json=body,
-                          headers=self.headers, timeout=self.timeout)
-        if r.status_code != 200:
-            raise ServerError(f"{r.status_code}: {r.text[:500]}")
-        return r.json()
+        last = ""
+        for attempt in range(self.retries + 1):
+            try:
+                r = requests.post(f"{self.base_url}/chat/completions", json=body,
+                                  headers=self.headers, timeout=self.timeout)
+                if r.status_code == 200:
+                    return r.json()
+                last = f"{r.status_code}: {r.text[:500]}"
+            except (requests.ConnectionError, requests.Timeout) as e:
+                last = f"{type(e).__name__}: {e}"
+            if attempt < self.retries:      # LM Studio sometimes drops a request ("fetch failed")
+                time.sleep(self.retry_wait * (attempt + 1))
+        raise ServerError(f"{last} (after {self.retries + 1} attempts)")
 
     # ---------------------------------------------------------------- protocol
     def chat(self, messages, max_tokens=256, temperature=0.7, seed: Optional[int] = None) -> GenOut:

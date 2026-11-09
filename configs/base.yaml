@@ -17,6 +17,8 @@ llm:
     api_key: local
     model: null           # null -> first id from GET /v1/models
     timeout_s: 120
+    retries: 4            # retry transient server errors (LM Studio "fetch failed") before giving up
+    retry_wait_s: 5
     thinking_off_method: chat_template_kwargs   # chat_template_kwargs | no_think_suffix | both
     supports_logprobs: unknown                  # fill from check_server.py: true | false
     supports_seed_determinism: unknown
@@ -42,6 +44,7 @@ agent:
   react: true             # "Thought: ... / Action: ..." output format
   history_k: 8            # keep last K turns + task description
   show_admissible: true   # list admissible actions in the prompt
+  rules_hint: true        # fixed ALFWorld game rules in the system prompt (same for all methods)
   max_steps: 50           # per-episode step budget
 
 credit:
