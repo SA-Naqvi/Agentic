@@ -13,7 +13,7 @@ llm:
   temperature: 0.7
   max_new_tokens: 256
   openai_server:
-    base_url: http://localhost:1235/v1
+    base_url: http://localhost:1234/v1
     api_key: local
     model: null           # null -> first id from GET /v1/models
     timeout_s: 120

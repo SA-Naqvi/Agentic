@@ -68,7 +68,7 @@ def detect_server(base: str, headers) -> dict:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base-url", default="http://localhost:1235/v1")
+    ap.add_argument("--base-url", default="http://localhost:1234/v1")
     ap.add_argument("--api-key", default="local")
     ap.add_argument("--model", default=None)
     ap.add_argument("--write-config", action="store_true")
