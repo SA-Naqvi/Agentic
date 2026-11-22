@@ -8,5 +8,5 @@ credit:
   # fallback on failed episodes is v=0, which would erase the rescued prefix. Decide the
   # composition rule after Phase 3 before adding stream_anchor here.
   modules: [prefix_rescue, redundancy, invalid_filter]
-  prefix_rescue: {q: 0.3, min_confidence: 0.2, correction: true, gamma: 0.5, n_hint_paraphrases: 3}
+  prefix_rescue: {q: 0.3, min_confidence: 0.0, correction: false, gamma: 0.5, n_hint_paraphrases: 3}
 train: {enabled: true, loss: kl_sd}

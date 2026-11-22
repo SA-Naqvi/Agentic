@@ -7,7 +7,7 @@ out_dir: runs
 
 llm:
   backend: openai_server  # openai_server | hf_peft
-  model_name: Qwen/Qwen3-8B
+  model_name: Qwen/Qwen3-4B
   hf_revision: main       # pin the exact commit hash once downloaded
   enable_thinking: false
   temperature: 0.7
