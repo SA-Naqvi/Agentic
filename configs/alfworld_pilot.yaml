@@ -2,7 +2,7 @@ _base_: [base.yaml, "?server_check.yaml"]   # server_check.yaml is written by sc
 
 env:
   name: alfworld
-  data_dir: null          # null -> $ALFWORLD_DATA
+  data_dir: ~/.cache/alfworld
   split: train            # train | valid_seen | valid_unseen
   task_types: all         # or a list of the six ALFWorld task types
   expert_type: handcoded  # handcoded | planner  (oracle only)

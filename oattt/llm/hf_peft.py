@@ -118,6 +118,11 @@ class HFPeftBackend:
     def save_adapter(self, path: str) -> None:
         self.model.save_pretrained(path)
 
+    def load_adapter(self, path: str, adapter_name: str = "default") -> None:
+        from peft import load_peft_weights, set_peft_model_state_dict
+        weights = load_peft_weights(path, device=str(self.device))
+        set_peft_model_state_dict(self.model, weights, adapter_name=adapter_name)
+
     def adapter_delta_norm(self) -> float:
         """||B A|| summed over LoRA modules (how far the adapter moved the weights)."""
         torch = self.torch

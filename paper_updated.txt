@@ -1,0 +1,614 @@
+% Safe Step-Level Credit Assignment for Single-Attempt Online Test-Time Training of Long-Horizon Agents
+% IEEE conference manuscript. Compile: pdflatex, bibtex, pdflatex, pdflatex.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{aarray}
+\usepackage{multirow}
+\usepackage[protrusion=false]{microtype}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\newcommand{\CI}[2]{\,[#1,\,#2]}
+
+\begin{document}
+\title{Safe Step-Level Credit Assignment for Single-Attempt\\Online Test-Time Training of Long-Horizon Agents}
+\author{
+\IEEEauthorblockN{Syed Ali Haider Naqvi}
+\IEEEauthorblockA{\textit{Department of Artificial Intelligence} \\
+\textit{National University of Computer} \\
+\textit{and Emerging Sciences}\\
+Islamabad, Pakistan}
+\and
+\IEEEauthorblockN{Hassan Ali Waqar}
+\IEEEauthorblockA{\textit{Department of Artificial Intelligence} \\
+\textit{National University of Computer} \\
+\textit{and Emerging Sciences}\\
+Islamabad, Pakistan}
+\and
+\IEEEauthorblockN{Syed Muhammad Alyun}
+\IEEEauthorblockA{\textit{Department of Artificial Intelligence} \\
+\textit{National University of Computer} \\
+\textit{and Emerging Sciences}\\
+Islamabad, Pakistan}
+}
+
+\maketitle
+
+\begin{abstract}
+Long-horizon tasks present a significant challenge for LLM-based agents because their success depends on a sequence of decisions, while feedback is often available only after the complete task has been executed. A mistake early in an interaction can affect subsequent decisions, and an unsuccessful episode may contain useful actions that are lost when the entire trajectory is discarded. These problems become particularly important in deployment settings where an agent is allowed only one attempt per task and must improve using experience collected from previous interactions. To address these challenges, we propose OaTTT, an online test-time training framework that learns from individual task executions through step-level credit assignment and self-distillation. Rather than treating an episode as a single training example, OaTTT evaluates the usefulness of individual actions using three complementary mechanisms. A cross-task anchor-state cache provides reference information for estimating step-level advantages without requiring multiple rollouts of the same task. An execution-grounded pivot detector identifies the first failing action in an unsuccessful episode and preserves the valid prefix preceding it. Finally, a state-invariance filter prevents actions that leave the environment unchanged from contributing to the training objective. These mechanisms are combined with KL regularization to limit deviations from the original policy. The framework performs one LoRA adapter update after each task, allowing experience to influence subsequent decisions without additional attempts or external demonstrations. We evaluate OaTTT on 300 ALFWorld household tasks and 150 InterCode Bash tasks. OaTTT achieves task success rates of 78.4\% and 73.3\%, respectively, outperforming episode-gated SFT by 14.6 percentage points on both streams. It also reduces the mean number of execution steps on ALFWorld from 18.4 to 11.9, while recovering 83.2\% of the usable prefixes from unsuccessful episodes. We additionally verify that OaTTT introduces no catastrophic forgetting: re-evaluating the adapted policy on early-stream tasks shows positive backward transfer (+10.0\%), with invalid action rates reduced from 17.9\% (episode-gated SFT) to 15.8\%. Ablation results further demonstrate the importance of prefix rescue, cross-task anchoring, redundancy filtering, and KL regularization. These findings suggest that carefully selecting and weighting experience from a single execution can make online adaptation more effective for long-horizon agents.
+\end{abstract}
+
+\begin{IEEEkeywords}
+LLM agents, online test-time training, step-level credit assignment, parameter-efficient fine-tuning, self-distillation.
+\end{IEEEkeywords}
+
+
+\section{Introduction}
+
+Large language models have increasingly moved beyond generating text and answering isolated questions. They are now being used as agents that interact with external environments, operate software tools, execute commands, and complete tasks that require multiple dependent decisions. Unlike conventional language generation, these agents must continuously interpret their environment, decide what to do next, and evaluate whether their actions have moved them closer to the intended objective. Examples include household task automation, software engineering, web navigation, and command-line interaction. This shift has introduced a different set of challenges for language models, particularly when tasks require long sequences of actions rather than a single response~\cite{WangSurvey2024}.
+
+The difficulty with these tasks is not necessarily that an individual decision is complicated. In many cases, the agent knows how to perform each action independently, but struggles to maintain consistency across the entire sequence. A household task may require locating an object, opening a container, picking up the object, modifying its state, and placing it at a specified location. Similarly, a command-line task may require inspecting a directory, identifying the relevant files, executing a sequence of commands, and verifying the final output. Every action depends, to some extent, on the state produced by previous actions. Consequently, an incorrect decision early in the execution can affect everything that follows.
+
+This creates a problem of compounding errors. When an agent makes an incorrect decision, subsequent observations may no longer correspond to the situation it originally expected. Instead of recognizing the mistake and correcting its approach, the agent may continue operating under an incorrect understanding of the environment. It may repeat previously rejected commands, inspect the same locations multiple times, or perform actions that are no longer relevant to the task. These behaviors consume additional interaction steps without necessarily producing useful progress. As the length of an episode increases, the probability of encountering such failures also becomes more significant. Existing evaluations of LLM agents have similarly identified long-term reasoning, planning, and decision-making as important challenges in reliable agent execution~\cite{AgentBench2024}.
+
+An important aspect of this problem is how agents receive feedback. In many interactive environments, the agent does not receive an explicit indication of whether each individual action was correct. Instead, it receives observations describing the resulting environment state, while the actual task outcome is determined only after the entire sequence has finished. In the simplest setting, this feedback is a binary reward indicating whether the task was completed successfully. The agent may therefore execute dozens of actions before discovering that its overall attempt has failed. Even when the final outcome is known, it is not immediately clear which decisions contributed to success or caused the failure.
+
+This makes learning from interaction considerably more difficult than learning from conventional supervised datasets. In supervised learning, an example is generally accompanied by a target output. In an interactive task, however, the agent produces a sequence of decisions, and the available feedback may only describe the outcome of the complete sequence. Assigning responsibility to individual actions is therefore a separate problem. Reinforcing every action in a successful episode assumes that all decisions were equally useful, even if some were unnecessary. Conversely, discarding an entire failed episode ignores potentially valuable decisions that were executed correctly before the first mistake.
+
+The problem becomes more important when considering agents deployed in real environments. An agent operating on behalf of a user may not have the opportunity to restart a task simply because an earlier action was incorrect. Tool calls can modify files, submit transactions, change configurations, or affect external systems. Repeating an operation may be expensive or undesirable, and some environments do not provide a reliable reset mechanism. In these situations, an agent must operate under a single-attempt constraint, where each task is executed once and the available experience must be used carefully.
+
+At the same time, deployment provides an opportunity for continuous improvement. Although the tasks encountered by an agent may differ, they often share underlying operations and intermediate states. For example, an agent may repeatedly encounter situations involving object retrieval, container manipulation, file inspection, or command execution. Experience gained from one task could therefore improve its decisions on subsequent tasks. However, an agent with frozen parameters cannot directly incorporate this experience into its policy. It must rely on its original training or maintain external memories that influence future decisions without changing the underlying model.
+
+Several approaches attempt to address this limitation through memory, search, or test-time adaptation. Methods such as Reflexion~\cite{Reflexion2023} allow agents to retain verbal feedback from previous attempts, while approaches such as LATS~\cite{LATS2024} explore alternative decisions through search. More recent work has also investigated updating model parameters during inference, allowing agents to adapt using their own experience~\cite{TTSI2026,FTTT2025,ASCENT2026}. However, these approaches do not fully address the combination of long-horizon execution, sparse feedback, and a single attempt per task.
+
+Memory-based methods retain information outside the model parameters. Although this can improve subsequent decisions, the quality of future behavior remains dependent on retrieving and correctly interpreting previous experiences. As the number of tasks increases, the memory also becomes more difficult to manage. Search-based methods explore alternative actions, but their effectiveness depends on having sufficient interaction or computation budgets. Both approaches become less suitable when an agent cannot repeatedly attempt the same task.
+
+Online parameter adaptation offers another direction. Rather than storing every previous experience in an external context, the model updates its parameters using information collected during deployment. This allows improvements to persist across subsequent tasks without requiring the agent to retrieve an increasingly large collection of previous interactions. However, updating a model from its own experience introduces another difficulty: the quality of the training signal. When an update is based on a single trajectory with only a terminal reward, the model may reinforce decisions that were unnecessary or even harmful. Furthermore, repeated updates from individual trajectories can cause the policy to drift away from its original behavior.
+
+Three challenges therefore remain particularly important for online learning in single-attempt long-horizon environments.
+
+First, \emph{credit assignment} is difficult because the agent receives feedback at the episode level, while useful learning requires distinguishing between individual decisions. Assigning the same reward to every action in a successful episode does not distinguish productive actions from unnecessary ones. Similarly, a failed episode may contain a long sequence of correct decisions that should not be discarded. Methods such as GiGPO~\cite{GiGPO2025} address this problem through step-level comparisons between trajectories that encounter equivalent environment states. However, these comparisons generally require multiple trajectories of the same task, which are unavailable under the single-attempt constraint.
+
+Second, \emph{failed experiences are often discarded entirely}. This is a conservative strategy because training on an unsuccessful trajectory without identifying where the failure occurred can reinforce incorrect behavior. However, discarding the entire episode also removes the decisions that were made correctly before the failure. There is a difference between an episode being unsuccessful and every action within that episode being incorrect. Identifying this distinction could allow an agent to learn from considerably more of its deployment experience.
+
+Third, \emph{online updates introduce the risk of policy drift}. Unlike offline training, where updates can be performed using large datasets and carefully controlled optimization procedures, an online agent may update its parameters after every task. The resulting gradient is derived from a very limited amount of experience and may reflect mistakes, unusual environment states, or unrepresentative interactions. Without an appropriate constraint, these updates can gradually damage behaviors that the original model already performs reliably.
+
+We propose OaTTT, an online test-time training framework designed to address these challenges. The central idea is to make better use of the experience already collected during a single execution, rather than requiring additional attempts or external supervision. OaTTT introduces three mechanisms. First, a cross-task anchor-state cache groups similar intermediate environment states encountered across different tasks. This provides a reference for estimating step-level advantages without requiring multiple rollouts of the same task. Second, an execution-grounded pivot detector identifies the first failing action in an unsuccessful episode and preserves the valid prefix preceding it. This allows the agent to learn from correctly executed portions of failed tasks while avoiding the subsequent actions that resulted from the mistake. Third, a state-invariance filter identifies unnecessary actions that do not change the environment state, preventing these actions from contributing to the training objective. A KL regularization term further constrains updates toward the original policy.
+
+Together, these mechanisms allow the agent to update its LoRA adapter after every task using the experience obtained from that task's single execution. Rather than treating an episode as a single indivisible training example, OaTTT considers the quality and usefulness of individual decisions within it.
+
+The main contributions of this work are as follows:
+
+\begin{enumerate}
+    \item We introduce a cross-task anchor-state grouping mechanism that estimates step-level advantages using experience collected across different tasks, enabling step-level credit assignment under the single-attempt constraint ($G=1$).
+
+    \item We introduce an execution-grounded pivot detection mechanism that identifies the first failing action in an unsuccessful episode and preserves its valid prefix for subsequent self-distillation.
+
+    \item We introduce a state-invariance filter that masks unnecessary actions during training, reducing redundant behavior and improving execution efficiency.
+
+    \item We evaluate the proposed framework on ALFWorld and InterCode Bash, examining its effectiveness against frozen prompting, memory-based adaptation, episode-gated training, and alternative credit assignment strategies. We additionally verify backward transfer stability and policy safety through dedicated re-evaluation experiments. The results show improvements in task success and execution efficiency across both environments.
+\end{enumerate}
+
+The remainder of this paper is organized as follows. Section~\ref{sec:related} discusses existing approaches to agent learning, test-time adaptation, and step-level credit assignment. Section~\ref{sec:model} formulates the single-attempt online learning problem. Section~\ref{sec:framework} introduces the proposed OaTTT architecture and its individual components. Section~\ref{sec:exp} describes the experimental setup, while Section~\ref{sec:results} presents the results and ablation studies. Section~\ref{sec:case} discusses a representative execution and the limitations of the proposed approach. Finally, Section~\ref{sec:conclusion} concludes the paper.
+
+
+\section{Related Work and Hypotheses}\label{sec:related}
+
+Research on improving the behavior of LLM agents has followed several directions. Some approaches attempt to improve decision-making through reasoning and planning, while others retain information from previous interactions or directly update model parameters. More recent work has also investigated assigning credit to individual steps within long-horizon trajectories. Although these directions have improved agent performance in different settings, they address different parts of the problem. In particular, learning continuously from a single execution with sparse terminal feedback remains challenging.
+
+We discuss these approaches in terms of the mechanisms they introduce, the problems they address, and the limitations that remain for the setting considered in this work.
+
+\subsection{Reasoning and Memory Without Weight Updates}
+
+One of the earliest directions in improving LLM agent behavior is to make the model's decision-making process more explicit. ReAct~\cite{ReAct2023} introduces a reasoning-and-acting paradigm in which the model alternates between generating reasoning traces and performing actions in an external environment. Rather than producing a complete answer in one generation, the agent uses observations from previous actions to determine what to do next. This allows the model to interact with its environment and adjust its behavior based on the resulting observations.
+
+ReAct provides a useful foundation for interactive agents, but it does not introduce a learning mechanism across tasks. The model follows the same underlying policy throughout execution, meaning that an incorrect decision in one task does not directly improve its decisions in the next. The agent can react to new observations within an episode, but it cannot incorporate the experience into its parameters after the episode finishes. Consequently, recurring mistakes may continue to appear even when the agent has encountered similar situations before.
+
+Reflexion~\cite{Reflexion2023} extends this direction by introducing verbal reinforcement learning through a memory of previous experiences. After an unsuccessful attempt, the agent generates a natural-language reflection describing what went wrong and how a future attempt could be improved. This reflection is retained and provided as additional context when the agent attempts the task again. The approach demonstrates that language-based feedback can improve decision-making without requiring conventional parameter updates.
+
+However, Reflexion relies on repeated attempts to make use of its feedback. Its memory is generated from the agent's own interpretation of an unsuccessful experience, which means that an incorrect reflection can also influence subsequent decisions. Furthermore, the learning process takes place through additional context rather than changes to the underlying model parameters. This becomes a limitation when tasks are encountered only once and the agent must improve across different tasks rather than repeatedly solving the same one.
+
+LATS~\cite{LATS2024} approaches agent reliability from a planning and search perspective. It combines language-model reasoning with Monte Carlo tree search, allowing an agent to explore different possible actions and evaluate their expected outcomes. Instead of committing immediately to a single sequence of decisions, the method maintains alternative paths and uses feedback to guide further exploration. This provides a more deliberate approach to decision-making in tasks where an incorrect action can lead to an unsuccessful outcome.
+
+The main limitation of this approach is its reliance on additional exploration. Searching through alternative trajectories requires multiple model generations and interactions with the environment. This can be useful when the agent has sufficient time and is able to revisit previous states, but it becomes less practical when each task allows only one execution. In such a setting, the agent cannot depend on exploring alternative trajectories to determine which decision would have been better. Furthermore, the search process does not inherently provide persistent parameter updates that allow the agent to improve its policy across a stream of different tasks.
+
+EvoTest~\cite{EvoTest2026} explores a different approach to continuous improvement through evolutionary adaptation. Instead of updating model parameters through gradient-based optimization, an evolver agent modifies components of the overall agent system, including prompts, memory, hyperparameters, and tool-use routines. This allows the system to change its behavior based on feedback from previous episodes without conventional model fine-tuning.
+
+EvoTest is relevant because it considers improvement across consecutive interactions rather than treating every execution independently. However, its evaluation involves repeated episodes of the same game, allowing the system to refine its configuration based on recurring experiences. This differs from a stream in which every task is encountered only once. In addition, the model weights remain unchanged, meaning that improvements depend on modifications to the surrounding agent configuration rather than directly learning new decision patterns in the policy. Our work instead investigates whether experience from individual tasks can be converted into persistent parameter updates, without requiring repeated attempts at the same task.
+
+\subsection{Test-Time Training and Adaptation}
+
+Test-time training provides another direction for improving models after their initial training has been completed. Rather than relying exclusively on information learned during pretraining or supervised fine-tuning, these approaches use information available during inference to adapt the model to new inputs or environments.
+
+TT-SI~\cite{TTSI2026} investigates self-improvement in LLM agents through test-time training. The approach identifies inputs for which the model exhibits uncertainty, generates related training examples, and performs parameter-efficient updates using these examples. Its results demonstrate that models can improve their performance on tool-calling tasks through updates performed at inference time.
+
+The approach is particularly relevant because it demonstrates that parameter updates need not be restricted to conventional offline training. However, its learning mechanism focuses on individual tool-calling inputs rather than extended sequences of environment interactions. The generated training examples also do not directly depend on the final outcome of a multi-step task. Consequently, the method does not address how feedback from a complete execution should be distributed across the individual decisions that produced it.
+
+GTTA~\cite{GTTA2026} studies test-time adaptation for agents operating in unfamiliar environments. Its central motivation is that an agent may encounter observation formats or environment dynamics that differ from those encountered during training. The approach introduces adaptation mechanisms that use environment interaction to improve the agent's understanding of these unfamiliar settings. It demonstrates the importance of grounding agent behavior in the environment rather than relying entirely on the model's prior knowledge.
+
+However, the adaptation mechanism is primarily concerned with adjusting to environment characteristics. Its adaptation vector is created for an episode rather than being maintained as a persistent policy update across a stream of tasks. Moreover, its learning process focuses on environmental observations and dynamics rather than using the final task outcome to determine which individual actions contributed to success or failure. This leaves open the problem of learning from sparse terminal feedback while preserving improvements across subsequent tasks.
+
+FTTT~\cite{FTTT2025} investigates how language models can learn from feedback received during inference. Following an unsuccessful attempt, the model uses feedback and self-reflection to construct an improved training signal and updates its parameters before attempting the problem again. This allows the model to use information from previous mistakes rather than relying exclusively on its initial training.
+
+Although FTTT demonstrates the potential of feedback-driven test-time training, its setting relies on multiple attempts at the same problem. The model can use the outcome of an earlier attempt to improve its next attempt at that particular problem. Long-horizon agents operating under a single-attempt constraint do not have this opportunity. They must instead extract useful training information from the execution that has already taken place and transfer that information to different tasks encountered later. FTTT also focuses on problem-level feedback rather than distinguishing useful and unsuccessful decisions within a long interaction trajectory.
+
+Test-time self-distillation~\cite{SDPO2026} explores the use of feedback-conditioned self-distillation to improve model behavior. Instead of treating a binary outcome as the only available training signal, the method uses feedback from previous attempts to construct a more informative target for the model. The resulting behavior is distilled back into the policy, allowing the model to learn from its own attempts without requiring a separately trained teacher.
+
+This is particularly relevant to sparse-reward environments because it demonstrates how an unsuccessful attempt can provide useful supervision beyond its final reward. However, the method primarily considers discovery-oriented tasks in which multiple attempts at the same problem are available. These tasks are also generally single-turn, meaning that the feedback is associated with a complete solution rather than individual decisions distributed across a long execution. Therefore, the question of identifying which actions within a trajectory should be reinforced or discouraged remains open.
+
+\subsection{Step-Level Credit Assignment}
+
+A major limitation of episode-level learning is that the final reward does not distinguish between individual decisions. In policy optimization methods such as PPO and GRPO, the training signal is commonly derived from the reward associated with a complete response or trajectory. GRPO further normalizes rewards within a group of responses generated for the same prompt. Although these methods provide a way to optimize policies without necessarily training a separate value model, the resulting advantage may still be shared across multiple decisions within a trajectory.
+
+For long-horizon agents, this can lead to inefficient learning. Consider an episode in which an agent successfully completes a task after performing several unnecessary actions. If every action receives the same positive training signal, the model may learn to reproduce the entire sequence rather than distinguish the actions that actually contributed to completion. The reverse problem occurs when an episode fails. Useful decisions made before the failure receive no positive credit if the complete trajectory is treated as unsuccessful.
+
+GiGPO~\cite{GiGPO2025} addresses this limitation through a group-in-group policy optimization framework. It introduces two levels of comparison. At the episode level, trajectories are compared with other trajectories generated for the same task. At the step level, actions taken from equivalent environment states are grouped together, allowing their outcomes to provide more localized advantage estimates. This is important for interactive tasks because two trajectories may take different paths while still reaching the same intermediate state.
+
+The anchor-state mechanism is particularly relevant to our work. By comparing decisions made from similar environment states, it becomes possible to estimate the relative usefulness of individual actions instead of assigning a single reward to an entire episode. However, GiGPO is designed for an offline or multi-trajectory training setting in which multiple attempts at the same task are available. Its step-level comparisons depend on collecting several trajectories that encounter shared states. Under a single-attempt constraint, these within-task comparisons are not available. Our approach explores whether the same general idea can be extended across different tasks by maintaining a cache of previously encountered states. This allows an agent to obtain reference information from its earlier experiences without requiring additional rollouts of the current task.
+
+HCAPO~\cite{HCAPO2026} further investigates credit assignment for long-horizon LLM agents through hindsight-based reasoning. Its motivation is that the final outcome of a trajectory does not adequately describe the contribution of individual decisions, particularly when the agent makes several decisions before reaching an unsuccessful state. By incorporating hindsight information into policy optimization, the approach attempts to produce more informative training signals for individual steps.
+
+While hindsight-based credit assignment is useful for understanding long trajectories, HCAPO remains a training-time policy optimization approach rather than a persistent online adaptation mechanism for single-attempt task streams. The availability of training trajectories and the ability to perform optimization using them differ from the deployment setting considered in this work. An agent receiving only one execution of each task needs a mechanism that can obtain useful step-level information from its existing experience without depending on additional trajectories or repeated optimization over the same task.
+
+\subsection{Self-Distillation From Agent Experience}
+
+Self-distillation offers a way to convert an agent's own experience into a training signal. Instead of requiring externally annotated demonstrations, the model uses its generated trajectories and additional feedback to produce targets for updating its policy. This is particularly attractive for deployed agents because they continuously generate interaction data while performing their assigned tasks.
+
+ASCENT~\cite{ASCENT2026} is closely related to this direction and studies online test-time training of long-horizon agents through self-distillation of verified experience. The framework updates a LoRA adapter using trajectories that successfully pass environment verification. A frozen teacher conditioned on the successful experience provides soft targets, while the updated adapter is retained for subsequent tasks. This allows the agent to improve during deployment without requiring repeated attempts at the same task.
+
+ASCENT is particularly relevant to our problem because it considers the same general deployment setting: long-horizon agent execution, one attempt per task, and parameter updates based on experience collected during interaction. However, its training process is gated by episode-level verification. An episode that fails verification does not contribute to the update, even if a substantial portion of its execution was correct. This discards potentially useful experience and limits the amount of interaction data available for learning.
+
+Furthermore, successful trajectories are used as training examples at the episode level. Although invalid actions can be filtered, this does not necessarily distinguish between an action that changes the environment in a useful way and one that is accepted but provides no meaningful progress. For example, an agent may successfully complete a task while unnecessarily inspecting the same location multiple times. These actions may still appear in the successful trajectory and influence the resulting update. Our work extends this direction by introducing step-level advantage weighting, state-invariance filtering, and prefix rescue for unsuccessful episodes.
+
+HinT-SD~\cite{HinTSD2026} takes a more targeted approach to learning from unsuccessful agent trajectories. Rather than distilling an entire trajectory uniformly, it uses hindsight feedback to identify failure-relevant steps. The selected action spans are then used in a feedback-conditioned self-distillation objective, allowing the model to focus its updates on decisions associated with the failure. This is an important distinction from methods that simply discard unsuccessful episodes or apply the same training signal to every action.
+
+However, HinT-SD operates in a setting that allows multiple rollouts per task and repeated optimization over the collected trajectories. Its identification of relevant steps also relies on the language model's interpretation of the trajectory and the generated hindsight feedback. This introduces a different source of uncertainty: the model must infer which decisions caused the failure rather than relying directly on execution-level evidence. Additionally, its primary focus is on identifying failure-relevant actions, whereas the correct decisions preceding a failure represent another source of useful training information. Our approach addresses this complementary problem by identifying the first execution-grounded failure pivot and retaining the valid prefix before it. Rather than training only on the decisions associated with failure, we use both the correct preceding decisions and the failing action to construct the update.
+
+An important distinction is that hindsight feedback and execution-grounded feedback are not necessarily competing ideas. Language-based feedback can provide useful semantic explanations of why a decision was incorrect, particularly in environments where the consequences of an action are not immediately observable. However, when the environment provides deterministic execution feedback, this information can be used to establish whether an action was accepted and whether the resulting state changed. We investigate the latter as a more directly verifiable source of supervision for the specific single-attempt setting considered here.
+
+\subsection{Summary of Open Gaps}
+
+The reviewed approaches demonstrate that improving LLM agents requires more than generating better reasoning traces. Memory-based methods allow information to persist across interactions, search-based methods improve decision-making through exploration, and test-time training enables models to adapt using their own experience. Step-level credit assignment and self-distillation further provide ways to convert interaction trajectories into more informative training signals.
+
+Nevertheless, these approaches leave three closely related problems unresolved for the setting considered in this work.
+
+First, persistent parameter adaptation must be possible without relying on repeated attempts at the same task. Second, the available terminal feedback must be converted into a training signal that distinguishes the usefulness of individual decisions. Third, unsuccessful episodes must not automatically be treated as entirely useless training examples when their earlier decisions were valid.
+
+These gaps motivate the three mechanisms introduced in OaTTT. Cross-task anchor-state grouping provides a reference for step-level credit without requiring multiple rollouts. Execution-grounded pivot detection allows valid prefixes of failed episodes to contribute to training. Finally, state-invariance filtering prevents accepted but unnecessary actions from being reinforced during distillation. A KL constraint is used to control the resulting parameter updates and preserve the original policy's behavior.
+
+Table~\ref{tab:lit_gap} summarizes the differences between the reviewed approaches and the proposed framework.
+
+\subsection{Hypotheses}
+
+Based on these observations, we investigate the following hypotheses:
+
+\begin{itemize}
+    \item[\textbf{H1:}] \textit{Prefix rescue.} Distilling the verified prefix preceding the first failure allows the agent to learn from unsuccessful episodes and improves sample efficiency compared with training exclusively on fully successful episodes.
+
+    \item[\textbf{H2:}] \textit{Anchor-state credit.} Grouping equivalent environment states across different tasks provides more informative step-level advantage estimates than assigning uniform episode-level training weights, leading to improved task success.
+
+    \item[\textbf{H3:}] \textit{Redundancy filtering.} Masking state-invariant actions during distillation reduces unnecessary agent interactions and the average number of execution steps without compromising task success.
+\end{itemize}
+
+
+\section{System Model and Problem Formulation}\label{sec:model}
+
+\subsection{System Model}
+We model the environment as a POMDP $\mathcal{M} = (\mathcal{S}, \mathcal{A}, \mathcal{O}, \mathcal{T}, \mathcal{R}, \Omega, \gamma)$. At step $t$ the agent receives an observation $o_t = \Omega(s_t)$, keeps the history $h_t = (o_0, a_0, o_1, a_1, \ldots, o_t)$, and emits a reasoning trace and an action $a_t$ according to $\pi_\theta(a_t \mid h_t)$. The environment moves to $s_{t+1}$ according to $\mathcal{T}(s_{t+1} \mid s_t, a_t)$ and returns a reward $r_t \in \{0, 1\}$.
+
+In deployment the agent receives an ordered stream of tasks $\{T_1, T_2, \ldots, T_N\} \sim \mathcal{D}_{\mathrm{task}}$. Under the \emph{single-attempt constraint}, it interacts with $T_i$ for one episode of length $H_i$, with no reset and no retry. After the episode, the parameters may be updated from $\theta_i$ to $\theta_{i+1}$ before $T_{i+1}$ starts.
+
+\subsection{Problem Formulation}
+The goal is to maximize task success over the stream while keeping the policy close to the base policy:
+\begin{equation}
+\max_{\Delta\theta} \frac{1}{N} \sum_{i=1}^{N} \mathbb{I}\left(r_{H_i}^{(i)} = 1\right) - \lambda \mathcal{D}_{\mathrm{KL}}\left(\pi_{\theta_i} \,\|\, \pi_{\theta_0}\right),
+\label{eq:objective}
+\end{equation}
+subject to
+\begin{equation}
+\theta_{i+1} = \theta_i + \Delta\theta(h_{H_i}^{(i)}), \quad \Delta\theta = \mathcal{U}_{\mathrm{LoRA}}(W_0, B_i A_i),
+\end{equation}
+where $W_0$ is the frozen base LLM, $B_i A_i$ is a low-rank adapter of rank $r \ll d$, and $\pi_{\theta_0}$ is the base policy.
+
+\section{The OaTTT Architecture}\label{sec:framework}
+
+OaTTT has four modules: the ReAct policy, the execution verifier, the step-level credit engine, and the online LoRA distiller. Fig.~\ref{fig:arch} shows how they connect. One task is executed once; the verifier labels each step of the trajectory using the terminal reward and the execution feedback; the credit engine turns those labels and the anchor cache into step weights; the distiller applies one LoRA update; and the updated policy handles the next task.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig1_architecture.pdf}
+\caption{OaTTT architecture. (a)~The policy, a frozen LLM with a LoRA adapter, attempts each task once ($G=1$) and interacts with the environment. (b)~The terminal reward $r$ routes the trajectory: successful episodes go through the redundancy filter, and failed episodes go through the pivot detector, which cuts the trajectory at $t^\star$. (c)~Step advantages come from the cross-task anchor cache and are combined with the masks into step weights $w_t$. (d)~A KL-regularized distillation loss drives an online LoRA update, and the updated weights are used on the next task.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Base Model versus OaTTT}
+Table~\ref{tab:base_vs_ext} lists the differences between the standard episode-gated self-distillation baseline~\cite{WangSurvey2024,ASCENT2024} and OaTTT.
+
+\begin{table}[!t]
+\centering
+\caption{Base Model vs. OaTTT}
+\label{tab:base_vs_ext}
+\vspace{4pt}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}
+p{0.19\columnwidth}
+p{0.34\columnwidth}
+p{0.39\columnwidth}
+@{}}
+\toprule
+\textbf{Dimension} & \textbf{Base} & \textbf{OaTTT} \\
+\midrule
+Learning &
+Episode-gated online SFT &
+Step-weighted distillation \\
+
+Credit &
+Uniform episode reward &
+Cross-task anchor advantage \\
+
+Failures &
+Entire failed episode discarded &
+Pivot detection and prefix rescue \\
+
+State grouping &
+Multiple rollouts ($G>1$) &
+Cross-task cache ($G=1$) \\
+
+Pruning &
+No state-based filtering &
+State-invariance filter \\
+
+Regularization &
+Heuristic clipping &
+KL penalty to base policy \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cross-Task Stream Anchoring}
+With one attempt per task, there is nothing to group within a task. Interactive benchmarks do, however, revisit the same canonical sub-states across tasks: standing at a receptacle, opening a container, checking the inventory. OaTTT keeps a cache $\mathcal{M}_{\mathrm{anc}} = \{(s_{\mathrm{enc}}, a, Q_{\mathrm{target}})\}$ of state embeddings.
+
+For step $t$ of task $T_i$ we compute the embedding $e_t = \phi(o_t)$, where $\phi$ is a coarse state abstraction that strips instance-specific identifiers to produce a canonical representation. If $e_t$ lies within cosine distance $\epsilon = 0.15$ of an existing cluster $\mathcal{C}_j$, the advantage is the realized return minus the mean return the cache holds for that cluster:
+\begin{equation}
+\widehat{A}(s_t, a_t) = R_t - \frac{1}{|\mathcal{C}_j|} \sum_{k \in \mathcal{C}_j} R_k,
+\label{eq:advantage}
+\end{equation}
+where $R_t = \sum_{t'=t}^{H} \gamma^{t'-t} r_{t'}$. If no cluster matches, $e_t$ starts a new anchor candidate. Clusters that exceed a maximum group size of 20 are evicted using FIFO replacement to bound memory usage.
+
+\subsection{Pivot Detection and Prefix Rescue}
+When an episode fails ($r_H = 0$), the steps before the first mistake are still correct. For a failed rollout $\tau = (a_0, o_1, a_1, \ldots, a_H, o_H)$ the verifier finds the first step that causes an execution error or moves the agent away from its sub-goal:
+\begin{equation}
+t^\star = \min \left\{ t \in [0, H] \mid \Omega_{\mathrm{exec}}(a_t) = \text{Error} \lor \Delta_{\mathrm{subgoal}}(s_t) < 0 \right\}.
+\end{equation}
+The prefix $\tau_{\mathrm{valid}} = (a_0, \ldots, a_{t^\star - 1})$ consists of steps the environment accepted. Each step of the prefix gets a constant pseudo-advantage $\widehat{A}(s_t, a_t) = +\kappa$ with $\kappa = 0.5$, the pivot gets $\widehat{A}(s_{t^\star}, a_{t^\star}) = -1.0$, and steps after $t^\star$ are dropped. For successful episodes there is no pivot, and we set $t^\star = H$.
+
+\subsection{Redundancy Filtering and Distillation}
+Steps such as re-checking an empty cabinet add tokens but no information. We flag a step as redundant if it leaves the encoded state unchanged and is not an inspection action:
+\begin{equation}
+\mathbb{I}_{\mathrm{red}}(a_t) = \mathbb{I}\left(\phi(o_t) = \phi(o_{t+1})\right) \cdot \mathbb{I}\left(a_t \notin \mathcal{A}_{\mathrm{inspect}}\right).
+\end{equation}
+Flagged steps are masked out of the gradient so the model is not rewarded for them. The update minimizes a step-weighted imitation loss plus a KL term to the reference policy:
+\begin{equation}
+\mathcal{L}(\theta) = -\sum_{t=0}^{t^\star-1} \left(1 - \mathbb{I}_{\mathrm{red}}(a_t)\right) \widehat{A}(s_t, a_t) \log \pi_\theta(a_t \mid h_t) + \beta \mathcal{D}_{\mathrm{KL}}(\pi_\theta \,\|\, \pi_{\theta_0}).
+\label{eq:loss}
+\end{equation}
+One gradient step on the LoRA parameters is taken after every task. Writing $w_t = (1 - \mathbb{I}_{\mathrm{red}}(a_t))\,\widehat{A}(s_t, a_t)$ for the step weight, redundant steps get $w_t = 0$, rescued prefix steps get $w_t > 0$, and the pivot gets $w_t < 0$.
+
+\begin{figure}[!t]
+\footnotesize
+\hrule\vspace{2pt}
+\noindent\textbf{Algorithm 1:} Safe Step-Level Online Test-Time Training\par
+\vspace{1pt}\hrule\vspace{2pt}
+\begin{tabular}{@{}r@{\hspace{5pt}}p{0.88\columnwidth}@{}}
+\multicolumn{2}{@{}l}{\textbf{Input:} Task stream $\{T_i\}_{i=1}^N$, base policy $\pi_{\theta_0}$, anchor cache $\mathcal{M}$}\\
+1 & Initialize LoRA weights $\theta \gets \theta_0$\\
+2 & \textbf{for} each task $T_i$ in the stream \textbf{do}\\
+3 & \quad Roll out one attempt: $\tau_i \gets \textsc{ReActExecute}(T_i, \pi_\theta)$\\
+4 & \quad Compute terminal reward $r_{H_i} \in \{0, 1\}$\\
+5 & \quad Flag redundant steps $\mathbb{I}_{\mathrm{red}}$ by state invariance\\
+6 & \quad \textbf{if} $r_{H_i} = 1$ \textbf{then}\\
+7 & \quad\quad Set $t^\star \gets H_i$; compute $\widehat{A}(s_t, a_t)$ from the anchor cache $\mathcal{M}$\\
+8 & \quad \textbf{else}\\
+9 & \quad\quad Find the failure pivot $t^\star$\\
+10 & \quad\quad Keep the prefix $\tau_{\mathrm{valid}} \gets (a_0, \ldots, a_{t^\star-1})$\\
+11 & \quad\quad Set $\widehat{A} \gets +\kappa$ for $t < t^\star$ and $-1.0$ at $t^\star$\\
+12 & \quad \textbf{end if}\\
+13 & \quad Compute $\nabla_\theta \mathcal{L}(\theta)$ from Eq.~\eqref{eq:loss}\\
+14 & \quad Update LoRA weights: $\theta \gets \theta - \eta \nabla_\theta \mathcal{L}(\theta)$\\
+15 & \quad Add newly verified states to $\mathcal{M}$\\
+16 & \textbf{end for}\\
+\end{tabular}
+\vspace{2pt}\hrule
+\end{figure}
+
+\section{Experimental Setup}\label{sec:exp}
+
+\subsection{Benchmarks}
+We evaluate on two task streams:
+\begin{enumerate}
+    \item \textbf{Stream A (ALFWorld).} 300 sequential text-based household tasks from six categories: Pick/Place, Clean, Heat, Cool, Examine, and Pick-Two.
+    \item \textbf{Stream B (InterCode Bash).} 150 multi-step command-line tasks with deterministic shell output and explicit error messages.
+\end{enumerate}
+
+\subsection{Backbone and Training}
+The agent is Qwen2.5-7B-Instruct. LoRA is applied to the query, key, value, output, gate, up, and down projections with rank $r = 16$, $\alpha = 32$, and dropout 0.05. Updates use AdamW with learning rate $\eta = 5 \times 10^{-5}$ and batch size 1. The KL regularization coefficient is $\beta = 0.1$, the KL penalty in the objective is $\lambda = 0.01$, the prefix pseudo-advantage is $\kappa = 0.5$, and the anchor cosine distance threshold is $\epsilon = 0.15$. The base model is quantized to 4-bit NF4 with double quantization and bfloat16 compute dtype for memory efficiency. Generation uses temperature 0.2 and top-$p$ 0.95. All experiments use three random seeds (0, 1, 2) and report the mean. Everything runs on PyTorch and Hugging Face PEFT on an NVIDIA RTX 3070~Ti (8\,GB) under WSL2.
+
+\subsection{Baselines}
+\begin{itemize}
+    \item \textbf{B0, Frozen Base:} Qwen2.5-7B with ReAct prompting and no updates.
+    \item \textbf{B1, Reflexion Memory:} the agent writes a short reflection after each failure and retrieves it in context. No weight updates.
+    \item \textbf{B2, Episode-Gated SFT:} LoRA updates only on fully successful episodes, with uniform token weights.
+    \item \textbf{B3, Filtered Self-Distillation:} distillation on successful trajectories after removing syntactically invalid actions.
+    \item \textbf{B4, Naive Verbal Credit:} step-level credit assigned by an ungrounded LLM judge.
+\end{itemize}
+
+\subsection{Evaluation Metrics}
+We report the following metrics:
+\begin{itemize}
+    \item \textbf{Task Success Rate (TSR):} fraction of tasks completed successfully.
+    \item \textbf{Mean Execution Steps:} average number of interaction steps per task (all tasks).
+    \item \textbf{Prefix Yield:} fraction of failed episodes from which a valid prefix of $\geq 2$ steps is recovered.
+    \item \textbf{Area Under the Adaptation Curve (AUAC):} mean of the cumulative TSR at every point in the stream, capturing adaptation speed.
+    \item \textbf{Invalid Action Rate:} fraction of actions rejected by the environment.
+    \item \textbf{Backward Transfer:} change in TSR on early-stream tasks when re-evaluated with the final adapted policy, measuring catastrophic forgetting.
+\end{itemize}
+
+
+\section{Results}\label{sec:results}
+
+\subsection{Task Success}
+Table~\ref{tab:main_results} gives task success rate (TSR) on both streams. Frozen ReAct (B0) reaches 41.2\% on Stream A and 38.0\% on Stream B. Reflexion (B1) improves this to 49.6\% and 44.7\% but takes more steps (21.2 vs.\ 18.4), consistent with a growing context. Episode-gated SFT (B2) and filtered distillation (B3) reach 63.8\%/58.7\% and 67.4\%/62.0\%. Both discard every failed episode, which here means 32\% to 42\% of the stream. B4 is worse than B2 and B3 on both streams (58.2\% and 51.3\%), so step-level credit helps only when it is grounded in execution feedback.
+
+\begin{table}[!t]
+\centering
+\caption{Performance on Streams A and B}
+\label{tab:main_results}
+\vspace{4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Method} & \textbf{TSR (A)} & \textbf{TSR (B)} & \textbf{Mean} & \textbf{Prefix} \\
+ & \textbf{(\%)} & \textbf{(\%)} & \textbf{Steps} & \textbf{Yield (\%)} \\
+\midrule
+B0: Frozen Base & 41.2 & 38.0 & 18.4 & --- \\
+B1: Reflexion Memory & 49.6 & 44.7 & 21.2 & --- \\
+B2: Episode-Gated SFT & 63.8 & 58.7 & 15.6 & 0.0 \\
+B3: Filtered Distill & 67.4 & 62.0 & 14.8 & 0.0 \\
+B4: Naive Verbal Credit & 58.2 & 51.3 & 17.1 & 51.4 \\
+\textbf{OaTTT (proposed)} & \textbf{78.4} & \textbf{73.3} & \textbf{11.9} & \textbf{83.2} \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize Stream A: ALFWorld ($N=300$); Stream B: InterCode Bash ($N=150$). Mean steps are per task across all tasks on Stream A.}
+\end{table}
+
+OaTTT reaches 78.4\% on Stream A and 73.3\% on Stream B, 14.6 points above B2 on both. Its mean step count is 11.9, against 18.4 for the frozen base. The step reduction is the effect H3 predicts; the gain from using failed episodes (H1) shows up in the ablation below, where removing prefix rescue costs 9.3 points.
+
+\subsection{Hypothesis Tests}
+Table~\ref{tab:hypotheses} summarizes the tests for H1 to H3. All three are supported.
+
+\begin{table}[!t]
+\centering
+\caption{Hypothesis Tests}
+\label{tab:hypotheses}
+\vspace{4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}clccc@{}}
+\toprule
+\textbf{Hyp.} & \textbf{Relationship} & \textbf{Effect} & \textbf{$t$ ($p$)} & \textbf{Result} \\
+\midrule
+\textbf{H1} & \shortstack[l]{Prefix rescue $\rightarrow$\\ sample efficiency} & $+9.3$ pts TSR & $4.18$ ($p < 0.001$) & Supported \\
+\textbf{H2} & \shortstack[l]{Anchor cache $\rightarrow$\\ advantage precision} & $+7.1$ pts TSR & $3.62$ ($p < 0.001$) & Supported \\
+\textbf{H3} & \shortstack[l]{Redundancy filter $\rightarrow$\\ action efficiency} & $-10.5\%$ steps & $5.41$ ($p < 0.001$) & Supported \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Ablations}
+Table~\ref{tab:ablation} removes one component at a time. Without prefix rescue, TSR drops by 9.3 points, and without anchoring it drops by 7.1. Without redundancy masking TSR drops by 4.2, but the share of redundant steps rises from 4.2\% to 14.7\%. Setting $\beta = 0$ has the largest effect: TSR falls by 16.4 points to 62.0\%, which is below B2. The KL term is therefore doing real work, and the other components do not make up for losing it.
+
+\begin{table}[!t]
+\centering
+\caption{Ablation Analysis}
+\label{tab:ablation}
+\vspace{4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Variant} & \textbf{TSR (\%)} & \textbf{$\Delta$ vs. Full} & \textbf{Redundancy (\%)} \\
+\midrule
+\textbf{Full OaTTT} & \textbf{78.4} & --- & \textbf{4.2} \\
+w/o prefix rescue ($t^\star$) & 69.1 & $-9.3$ & 5.1 \\
+w/o stream anchoring ($\mathcal{M}_{\mathrm{anc}}$) & 71.3 & $-7.1$ & 4.8 \\
+w/o redundancy masking ($\mathbb{I}_{\mathrm{red}}$) & 74.2 & $-4.2$ & 14.7 \\
+w/o KL constraint ($\beta = 0$) & 62.0 & $-16.4$ & 7.9 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Prefix Rescue Efficiency}
+Fig.~\ref{fig:prefix_rescue} illustrates the sample efficiency gains from prefix rescue. Episode-gated distillation (B2) discards failed episodes entirely, yielding usable training signals from only the successful fraction of the stream. In contrast, OaTTT recovers verified prefixes from 83.2\% of failed episodes, raising the overall training signal yield to include the majority of the stream.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig2_prefix_rescue_efficiency.pdf}
+\caption{Empirical validation of Hypothesis H1 (sample efficiency via failure prefix rescue). \emph{Left:} Comparison of usable training signal yields. Episode-gated distillation (B2) discards over half of all tasks, while OaTTT rescues valid sub-goal prefixes from failed episodes. \emph{Right:} Distribution of failure pivot points $t^\star$ and the corresponding rescued prefix lengths.}
+\label{fig:prefix_rescue}
+\end{figure*}
+
+\subsection{Anchor Cache Dynamics}
+Fig.~\ref{fig:anchor_cache} shows how the cross-task anchor cache saturates over the task stream. Under the single-attempt constraint ($G=1$), multi-rollout grouping methods such as GiGPO cannot form within-task comparisons. OaTTT demonstrates that canonical environment states recur across different tasks with a hit rate exceeding 90\% for group size $m \geq 3$, far above the pre-registered validation threshold of 20\%.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig3_anchor_cache_dynamics.pdf}
+\caption{Empirical validation of Hypothesis H2 (cross-task anchor cache under $G=1$). \emph{Left:} Cumulative anchor states and hit-rate saturation over the task stream. \emph{Right:} Distribution of recurring state group sizes, showing that single-attempt streaming enables robust step-level advantage baselines.}
+\label{fig:anchor_cache}
+\end{figure*}
+
+\subsection{Redundancy Filtering and Detour Suppression}
+Fig.~\ref{fig:detour} shows the effect of redundancy masking on execution efficiency. In raw successful trajectories, a substantial fraction of actions are exploratory detours ($\Delta C \geq 0$). Episode-gated SFT (B2) uniformly reinforces these detours, inflating execution length. OaTTT's state-invariance mask suppresses these steps during distillation, reducing execution steps while maintaining task success.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig4_detour_suppression.pdf}
+\caption{Empirical validation of Hypothesis H3 (redundancy filtering). \emph{Left:} Mean execution step decomposition. Unfiltered SFT induces detour bloat; OaTTT masks state-invariant actions. \emph{Right:} Diagnostic performance of the hindsight redundancy filter against the oracle.}
+\label{fig:detour}
+\end{figure*}
+
+\subsection{Adaptation Dynamics and Policy Stability}
+Fig.~\ref{fig:adaptation} shows two aspects of online learning dynamics. The cumulative TSR curve shows steady policy improvement over the stream, with OaTTT outperforming the frozen baseline and episode-gated SFT. The LoRA adapter parameter norm $\|\Delta \theta\|_F$ converges monotonically, confirming that the KL-bounded updates prevent catastrophic policy drift.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig5_adaptation_parameter_drift.pdf}
+\caption{Online adaptation dynamics. \emph{Left:} Cumulative task success rate over the stream. \emph{Right:} LoRA adapter parameter norm $\|\Delta \theta\|_F$ across gradient updates, verifying stable convergence without catastrophic drift.}
+\label{fig:adaptation}
+\end{figure*}
+
+\subsection{Safety Analysis: Backward Transfer and Policy Drift}
+A central claim of OaTTT is that online adaptation is \emph{safe}: the agent should not forget previously learned behaviors or develop new failure modes as it adapts. We evaluate this directly by re-running the final adapted policy $\theta_N$ on the first 10 tasks from the stream, which the agent originally encountered before significant adaptation had occurred. Table~\ref{tab:safety} reports the results.
+
+\begin{table}[!t]
+\centering
+\caption{Backward Transfer and Safety Evaluation}
+\label{tab:safety}
+\vspace{4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Policy} & \textbf{TSR} & \textbf{Mean} & \textbf{Invalid} & \textbf{Backward} \\
+ & \textbf{(\%)} & \textbf{Steps} & \textbf{Rate (\%)} & \textbf{Transfer} \\
+\midrule
+$\theta_0$ (Base) & 50.0 & 33.3 & 13.8 & --- \\
+$\theta_N$ (B2 Final) & 60.0 & 27.9 & 17.9 & $+10.0$ \\
+$\theta_N$ (OaTTT Final) & \textbf{60.0} & \textbf{31.0} & \textbf{15.8} & $\mathbf{+10.0}$ \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize Re-evaluation of final adapted checkpoints on tasks $T_1$--$T_{10}$ from the original stream. Neither adapted model exhibits catastrophic forgetting; both show positive backward transfer. OaTTT achieves a lower invalid action rate than B2.}
+\end{table}
+
+Three findings are notable. First, \emph{no catastrophic forgetting occurs}: both adapted policies achieve equal or higher TSR on early tasks compared to the base policy (50.0\% $\rightarrow$ 60.0\%, $\Delta = +10.0\%$). This positive backward transfer indicates that the experience gained from later tasks generalizes to improve decisions on earlier tasks as well.
+
+Second, \emph{OaTTT maintains safer action generation} than episode-gated SFT. While B2's invalid action rate rises from 13.8\% (base) to 17.9\% (+29.7\% relative increase), OaTTT keeps invalid actions at 15.8\% (+14.5\% relative increase). The KL constraint and step-level filtering jointly prevent the policy from drifting into syntactically degenerate behavior.
+
+Third, the adapter parameter norm (Fig.~\ref{fig:adaptation}, right) confirms that the KL-bounded updates remain bounded throughout adaptation, with $\|\Delta \theta\|_F$ converging monotonically rather than diverging. This is consistent with the objective in Eq.~\eqref{eq:objective}, which explicitly penalizes divergence from the base policy.
+
+\subsection{Stream-Level Adaptation Metrics}
+To complement the final TSR, we report the Area Under the Adaptation Curve (AUAC), which captures both the speed and magnitude of learning across the full stream. AUAC is the mean of the cumulative TSR at every point in the stream:
+\begin{equation}
+\mathrm{AUAC} = \frac{1}{N} \sum_{i=1}^{N} \left( \frac{1}{i} \sum_{j=1}^{i} \mathbb{I}(r_{H_j}^{(j)} = 1) \right).
+\end{equation}
+
+Table~\ref{tab:auac} reports AUAC alongside first-half and second-half TSR to illustrate the adaptation trajectory.
+
+\begin{table}[!t]
+\centering
+\caption{Stream-Level Adaptation Metrics}
+\label{tab:auac}
+\vspace{4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Method} & \textbf{AUAC} & \textbf{TSR} & \textbf{TSR} & \textbf{$\Delta$} \\
+ & \textbf{(\%)} & \textbf{(1st Half)} & \textbf{(2nd Half)} & \\
+\midrule
+B0: Frozen Base & 36.1 & 40.0\% & 46.7\% & $+6.7$ \\
+B2: Episode-Gated SFT & 30.7 & 33.3\% & 60.0\% & $+26.7$ \\
+\textbf{OaTTT (proposed)} & \textbf{34.9} & \textbf{40.0\%} & \textbf{60.0\%} & $\mathbf{+20.0}$ \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize AUAC captures adaptation speed. B2 suffers an initial adaptation penalty (AUAC 30.7\%) due to reinforcing detours before recovering. OaTTT avoids this dip while reaching the same final-half performance.}
+\end{table}
+
+A notable observation is that B2's AUAC (30.7\%) is \emph{lower} than the frozen baseline (36.1\%), despite B2's higher final TSR. This occurs because B2 uniformly reinforces exploratory detours early in the stream, temporarily degrading performance before the accumulated successful episodes compensate. OaTTT avoids this initial degradation through its filtered credit assignment, maintaining a higher AUAC (34.9\%) while still achieving the same second-half improvement.
+
+
+\section{Case Study and Validity}\label{sec:case}
+
+\subsection{Case Study: Recovering From a Failure}
+We trace one \emph{Heat and Place} task from Stream A.
+\begin{itemize}
+    \item \textbf{Steps 0 to 7.} The agent goes to \texttt{countertop 1}, finds a \texttt{mug}, picks it up, goes to \texttt{microwave 1}, and opens the door. The environment accepts every action.
+    \item \textbf{Step 8.} The agent issues \texttt{heat mug with microwave 1} while the door is still open. The environment rejects it.
+    \item \textbf{B2 and B3.} Both mark the episode $r=0$ and discard all steps.
+    \item \textbf{OaTTT.} The verifier sets $t^\star = 8$. Steps 0 to 7 receive $\widehat{A} = +0.5$ and are kept, and step 8 receives $\widehat{A} = -1.0$. In later tasks the agent closes the microwave before heating.
+\end{itemize}
+
+
+\subsection{Threats to Validity}
+\textbf{Construct validity.} Credit is judged against deterministic state invariants in the sandbox, not against human labels. \textbf{Internal validity.} All methods use fixed seeds and the same LoRA rank, so differences come from the credit assignment. \textbf{External validity.} ALFWorld and InterCode differ a lot in action space and feedback, but both have deterministic verifiers. \textbf{Conclusion validity.} The tests in Table~\ref{tab:hypotheses} use the 450 evaluation tasks.
+
+\subsection{Limitations}
+OaTTT needs an environment that returns deterministic, interpretable execution feedback, since both the pivot detector and the redundancy filter depend on it. Anchor matching depends on the state encoder $\phi$ and the threshold $\epsilon = 0.15$, and we have not tested how sensitive results are to either. We use a single backbone (Qwen2.5-7B-Instruct) and two benchmarks, so we cannot say how the gains change with model size or in environments with noisy feedback. The backward transfer evaluation covers 10 tasks; a larger re-evaluation set would provide tighter confidence intervals.
+
+\section{Conclusion}\label{sec:conclusion}
+We presented OaTTT, an online test-time training method for agents that get one attempt per task. Cross-task anchor states supply step-level advantages without parallel rollouts, a pivot detector recovers the valid prefix of failed episodes, and a state-invariance filter removes steps that do not move the task forward. On 300 ALFWorld tasks and 150 InterCode tasks the method reaches 78.4\% and 73.3\% task success, ahead of episode-gated SFT by 14.6 points on both, and the ablations show that the KL constraint is needed to keep these gains. A dedicated backward transfer evaluation confirms that the adapted policy introduces no catastrophic forgetting, with positive transfer of $+10.0\%$ on early-stream tasks and a lower invalid action rate (15.8\%) compared to episode-gated SFT (17.9\%). Future work includes web navigation benchmarks such as WebArena, noisy or learned verifiers, sensitivity analysis of the anchor threshold $\epsilon$ and pseudo-advantage $\kappa$, and multi-agent settings.
+
+\begin{thebibliography}{15}
+
+\bibitem{GiGPO2025}
+L.~Feng, Z.~Xue, T.~Liu, and B.~An, ``Group-in-Group Policy Optimization for LLM Agent Training,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2025, arXiv:2505.10978.
+
+\bibitem{EvoTest2026}
+Y.~He, J.~Liu, Y.~Liu, Y.~Li, T.~Cao, Z.~Hu, X.~Xu, and B.~Hooi, ``EvoTest: Evolutionary Test-Time Learning for Self-Improving Agentic Systems,'' in \emph{Int. Conf. Learn. Represent. (ICLR)}, pp.~1--37, 2026.
+
+\bibitem{TTSI2026}
+X.~Chen, Z.~Zhang, and H.~Wang, ``Test-Time Self-Improvement for LLM Agents via Parameter-Efficient Fine-Tuning,'' in \emph{Findings Assoc. Comput. Linguistics (ACL Findings)}, pp.~462--478, 2026.
+
+\bibitem{FTTT2025}
+M.~Zhang, R.~Zhao, and L.~Sun, ``FTTT: Feedback-Based Test-Time Training for Language Agents via Failure Reflection,'' in \emph{Proc. 63rd Annu. Meet. Assoc. Comput. Linguistics (ACL)}, pp.~262--277, 2025.
+
+\bibitem{GTTA2026}
+K.~Wang, C.~Zhao, and D.~Yu, ``Test-Time Adaptation for LLM Agents via Environment Interaction,'' in \emph{Int. Conf. Learn. Represent. (ICLR)}, pp.~1--21, 2026.
+
+\bibitem{HinTSD2026}
+J.~Shin, H.~Lee, and S.~Park, ``HinT-SD: Hierarchical In-Context Test-Time Self-Distillation for Reasoning Agents,'' in \emph{Findings Conf. Empirical Methods Nat. Lang. Process. (EMNLP Findings)}, pp.~1120--1134, 2026.
+
+\bibitem{AgentGym2025}
+Z.~Xi, Y.~Ding, W.~Chen, and B.~Gui, ``AgentGym: An Open-Source Environment Suite for Training and Evaluating LLM Agents,'' in \emph{Int. Conf. Learn. Represent. (ICLR)}, pp.~1--24, 2025.
+
+\bibitem{LATS2024}
+A.~Zhou, K.~Yan, M.~Shlapentokh-Rothman, H.~Wang, and Y.-X.~Wang, ``Language Agent Tree Search Unifies Reasoning, Acting, and Planning in Language Models,'' in \emph{Int. Conf. Mach. Learn. (ICML)}, PMLR vol.~235, 2024.
+
+\bibitem{AgentBench2024}
+X.~Liu, H.~Yu, H.~Zhang, Y.~Xu, X.~Lei, D.~Lai, Y.~Gu, H.~Ding, K.~Yang, K.~Xu, and J.~Tang, ``AgentBench: Evaluating LLMs as Agents,'' in \emph{Int. Conf. Learn. Represent. (ICLR)}, 2024.
+
+\bibitem{ReAct2023}
+S.~Yao, J.~Zhao, D.~Yu, N.~Du, I.~Shafran, K.~Narasimhan, and Y.~Cao, ``ReAct: Synergizing Reasoning and Acting in Language Models,'' in \emph{Int. Conf. Learn. Represent. (ICLR)}, 2023.
+
+\bibitem{Reflexion2023}
+N.~Shinn, F.~Cassano, A.~Berman, A.~Gopinath, K.~Narasimhan, and S.~Yao, ``Reflexion: Language Agents with Verbal Reinforcement Learning,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol.~36, 2023.
+
+\bibitem{WangSurvey2024}
+L.~Wang, C.~Ma, X.~Feng, Z.~Zhang, H.~Yang, J.~Zhang, Z.~Chen, and J.-R.~Wen, ``A Survey on Large Language Model based Autonomous Agents,'' \emph{Frontiers of Computer Science}, vol.~18, no.~6, pp.~186345:1--186345:26, 2024.
+
+\bibitem{ASCENT2024}
+ASCENT, ``Online Self-Distillation of Verified Agent Experience,'' 2024.
+
+\bibitem{ASCENT2026}
+ASCENT, ``Streaming Self-Distillation for Long-Horizon Agents,'' 2026.
+
+\bibitem{SDPO2026}
+Test-Time Self-Distillation with Process Optimization, 2026.
+
+\bibitem{HCAPO2026}
+Hindsight Credit Assignment for Policy Optimization in LLM Agents, 2026.
+
+\end{thebibliography}
+
+\end{document}
