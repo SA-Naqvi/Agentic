@@ -93,7 +93,7 @@
 - [x] Retrieve and audit all historical and matched NF4 runs (`18` runs archived in `docs/RUNS_ARCHIVE.md`)
 - [x] Implement `mfull_exec_v3` (`action_only: true`, epistemic-safe POMDP exploration filter, high-KL divergence gate `min_turn_kl: 0.05`)
 - [x] Run 30-task `hf_peft` verification of `mfull_exec_v3` (`NR-14`: repaired `open` exploration, `-34.0%` steps on success, `443s` total update time, and exposed `temperature=0.7` PRNG desynchronization noise on $G=1$ single-seed runs)
-- [ ] Run deterministic greedy (`temperature=0.0`) $G=1$ matched baseline check (`B0` vs. `mfull_exec_v3`) OR move to `Qwen2.5-7B-Instruct` / `Qwen3-8B` on RunPod/Uni PC
+- [ ] Run deterministic greedy (`llm.temperature=0.0`) $G=1$ matched ladder (`b0_frozen_t0` vs. `b1_retrieved_t0` vs. `mfull_exec_v3_t0` via `bash scripts/run_deterministic_t0_s0.sh 30 Qwen/Qwen3-4B`), then scale to `Qwen2.5-7B-Instruct` / `Qwen3-8B`
 
 ### Milestone 1: In-Context Memory Crossover
 - [ ] Run `b1_reflection` (`hf_peft`, `N=150`) vs. `mfull_exec` (`N=150`) and generate side-by-side token flame graphs

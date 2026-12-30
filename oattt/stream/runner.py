@@ -87,6 +87,8 @@ class StreamRunner:
             ctx = CreditContext(cfg=cfg, teacher=self.teacher, task_index=i)
             tw = self.credit.assign(traj, ctx)
             credit_time_s = round(time.time() - tc0, 2)
+            if self.trainer:
+                set_seed(derive_seed(cfg["seed"], "train", i))
             upd = self.trainer.update(traj, tw) if self.trainer else {"trained": False}
             lesson = self.memory.update(traj) if self.memory else None
             oracle = self.oracle.annotate(traj) if self.oracle else None   # after credit: eval only
