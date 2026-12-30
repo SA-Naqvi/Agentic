@@ -45,7 +45,13 @@ class StreamRunner:
         self.memory = None
         if cfg.get("memory", {}).get("enabled", False):
             from oattt.stream.memory import ReflectionMemory
-            self.memory = ReflectionMemory(self.backend, cfg["memory"].get("max_per_type", 5))
+            m_cfg = cfg["memory"]
+            self.memory = ReflectionMemory(
+                self.backend,
+                max_per_type=int(m_cfg.get("max_per_type", 5)),
+                mode=m_cfg.get("mode", "fifo"),
+                top_k=int(m_cfg.get("top_k", 5)),
+            )
         self.oracle = None
         if cfg.get("oracle", {}).get("enabled", False):
             from oattt.oracle.alfworld_oracle import AlfworldOracle   # eval only
@@ -54,7 +60,7 @@ class StreamRunner:
         self.log = JsonlLogger(self.run_dir, cfg, {"backend": self.backend.info()})
 
     def _episode(self, task, idx, tag="stream"):
-        mem = self.memory.text_for(task.task_type) if self.memory else None
+        mem = self.memory.text_for(task.task_type, task.task_id) if self.memory else None
         return run_episode(self.env, self.backend, task, self.cfg,
                            seed=derive_seed(self.cfg["seed"], tag, idx), memory_text=mem)
 
@@ -77,13 +83,19 @@ class StreamRunner:
         for i, task in enumerate(stream):
             t0 = time.time()
             traj = self._episode(task, i)
+            tc0 = time.time()
             ctx = CreditContext(cfg=cfg, teacher=self.teacher, task_index=i)
             tw = self.credit.assign(traj, ctx)
+            credit_time_s = round(time.time() - tc0, 2)
             upd = self.trainer.update(traj, tw) if self.trainer else {"trained": False}
             lesson = self.memory.update(traj) if self.memory else None
             oracle = self.oracle.annotate(traj) if self.oracle else None   # after credit: eval only
+            prompt_toks = sum(t.info.get("prompt_tokens", 0) for t in traj.turns)
+            comp_toks = sum((t.n_tokens or 0) for t in traj.turns)
             rec = {"type": "task", "i": i, **traj.to_dict(), "weights": tw.as_list(len(traj)),
-                   "correction": tw.correction, "credit_info": tw.info, "update": upd,
+                   "correction": tw.correction, "credit_info": tw.info,
+                   "credit_time_s": credit_time_s, "update": upd,
+                   "token_stats": {"prompt_tokens": prompt_toks, "completion_tokens": comp_toks},
                    "oracle": oracle, "lesson": lesson, "wall_time_s": round(time.time() - t0, 2)}
             self.log.log("tasks", rec)
             print(f"[{i + 1}/{len(stream)}] {task.task_type:32s} success={traj.success} "

@@ -12,7 +12,7 @@ import glob
 import os
 from typing import Optional
 
-from oattt.envs.alfworld_state import TASK_TYPES, AlfworldStateTracker
+from oattt.envs.alfworld_state import TASK_TYPES, AlfworldStateTracker, extract_alfworld_turn_signals
 from oattt.envs.base import StepOut, Task
 
 
@@ -120,12 +120,19 @@ class AlfworldEnv:
                        admissible=_adm(infos["admissible_commands"]))
 
     def step(self, action: str) -> StepOut:
+        prev_obs = getattr(self, "_last_obs", "")
         obs, _score, done, infos = self._env.step(action)
         obs, done = _scalar(obs), bool(_scalar(done))
         self._won = bool(_scalar(infos.get("won", False)))
         self.tracker.update(action, obs)
+        self._last_obs = obs
+        adm = _adm(infos["admissible_commands"])
+        step_info = {
+            "fine_state_key": self.tracker.fine_key(),
+            **extract_alfworld_turn_signals(action, prev_obs, obs, valid=True, goal=self._goal),
+        }
         return StepOut(obs=obs, done=done or self._won, won=self._won,
-                       admissible=_adm(infos["admissible_commands"]))
+                       admissible=adm, info=step_info)
 
     def success(self) -> bool:
         return self._won

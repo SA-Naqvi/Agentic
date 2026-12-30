@@ -33,21 +33,47 @@ RULES_HINT = (
 )
 
 
+def _compress_obs(obs: str, max_chars: int = 80) -> str:
+    o = " ".join((obs or "").strip().split())
+    if not o:
+        return "(no output)"
+    low = o.lower()
+    if "nothing happens" in low:
+        return "Nothing happens."
+    if "is open. in it, you see nothing" in low or "you see nothing" in low:
+        return "Empty."
+    if len(o) > max_chars:
+        return o[:max_chars] + " ..."
+    return o
+
+
 def build_messages(task_desc: str, history: list[tuple[str, str]], obs: str,
                    admissible: list[str], history_k: int = 8, react: bool = True,
-                   show_admissible: bool = True, rules_hint: bool = False) -> list[dict]:
+                   show_admissible: bool = True, rules_hint: bool = False,
+                   compact_admissible: bool = False, compress_history: bool = False) -> list[dict]:
     """history: list of (action, resulting observation) for previous turns."""
     lines = [f"Task description:\n{task_desc}"]
     recent = history[-history_k:] if history_k > 0 else []
     if recent:
         start = len(history) - len(recent)
-        h = [f"[Step {start + i + 1}] > {a}\n{o}" for i, (a, o) in enumerate(recent)]
+        n_rec = len(recent)
+        h = []
+        for i, (a, o) in enumerate(recent):
+            # Keep last observation full; compress older ones when compress_history=True
+            obs_str = _compress_obs(o) if (compress_history and i < n_rec - 1) else o
+            if compress_history and i < n_rec - 1:
+                h.append(f"[{start + i + 1}] {a} -> {obs_str}")
+            else:
+                h.append(f"[Step {start + i + 1}] > {a}\n{obs_str}")
         if start > 0:
             h.insert(0, f"({start} earlier steps omitted)")
         lines.append("Recent history:\n" + "\n".join(h))
     lines.append(f"Current observation (step {len(history) + 1}):\n{obs}")
     if show_admissible and admissible:
-        lines.append("Admissible actions:\n" + "\n".join(f"- {a}" for a in admissible))
+        if compact_admissible:
+            lines.append("Admissible: " + "; ".join(admissible))
+        else:
+            lines.append("Admissible actions:\n" + "\n".join(f"- {a}" for a in admissible))
     return [
         {"role": "system", "content": (SYSTEM_REACT if react else SYSTEM_ACT) + (RULES_HINT if rules_hint else "")},
         {"role": "user", "content": "\n\n".join(lines)},

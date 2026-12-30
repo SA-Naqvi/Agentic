@@ -61,20 +61,43 @@ class HFPeftBackend:
     def render(self, messages: list[dict]) -> str:
         return render_prompt(self.tok, messages, self.enable_thinking)
 
-    def encode_pair(self, messages: list[dict], completion: str, add_eot: bool = True):
+    @staticmethod
+    def split_action_span(completion: str) -> tuple[str, str]:
+        """Split ReAct completion into `(thought_and_action_tag, action_cmd)` so `action_only=True`
+        places `Thought: ...\nAction:` in the conditioned prompt (0 gradient) and computes loss
+        exclusively on the action decision tokens."""
+        import re
+        matches = list(re.finditer(r"(?im)^(\s*action\s*:)", completion or ""))
+        if matches:
+            cut = matches[-1].end()
+            tail = completion[cut:]
+            if tail.strip():
+                return completion[:cut], tail
+        return "", completion
+
+    def encode_pair(self, messages: list[dict], completion: str, add_eot: bool = True,
+                    action_only: bool = False):
         """-> (input_ids [1, P+C], n_prompt). Prompt and completion are tokenized separately
         so the completion span is exact."""
         torch = self.torch
-        p_ids = self.tok(self.render(messages), add_special_tokens=False)["input_ids"]
-        c_ids = self.tok(completion + (IM_END if add_eot else ""), add_special_tokens=False)["input_ids"]
+        prefix_ext, target_span = self.split_action_span(completion) if action_only else ("", completion)
+        p_ids = self.tok(self.render(messages) + prefix_ext, add_special_tokens=False)["input_ids"]
+        c_ids = self.tok(target_span + (IM_END if add_eot else ""), add_special_tokens=False)["input_ids"]
         ids = torch.tensor([p_ids + c_ids], device=self.device)
         return ids, len(p_ids)
 
-    def completion_logits(self, messages, completion, add_eot=True):
-        """Logits predicting each completion token: [C, V] (float32)."""
-        ids, P = self.encode_pair(messages, completion, add_eot)
-        out = self.model(input_ids=ids)
-        return out.logits[0, P - 1:-1].float(), ids[0, P:]
+    def completion_logits(self, messages, completion, add_eot=True, action_only: bool = False):
+        """Logits predicting each completion token: [C, V] (float32).
+        Uses `logits_to_keep=C+1` when supported by transformers so `lm_head` never
+        materializes `[1, P+C, V]` (~700 MB) for the ~1,000 prompt tokens on 8 GB GPUs."""
+        ids, P = self.encode_pair(messages, completion, add_eot, action_only=action_only)
+        C = int(ids.shape[1]) - P
+        try:
+            out = self.model(input_ids=ids, logits_to_keep=C + 1)
+            return out.logits[0, :-1].float(), ids[0, P:]
+        except TypeError:
+            out = self.model(input_ids=ids)
+            return out.logits[0, P - 1:-1].float(), ids[0, P:]
 
     @contextlib.contextmanager
     def teacher(self):
@@ -97,11 +120,14 @@ class HFPeftBackend:
             kw.update(do_sample=False)
         with torch.no_grad():
             gen = self.model.generate(**enc, **kw)
-        new = gen[0, enc["input_ids"].shape[1]:].tolist()
+        p_len = int(enc["input_ids"].shape[1])
+        new = gen[0, p_len:].tolist()
         raw = self.tok.decode(new, skip_special_tokens=True)
         if was_training:
             self.model.train()
-        return GenOut(text=strip_think(raw), token_ids=new, raw_text=raw)
+        return GenOut(text=strip_think(raw), token_ids=new, raw_text=raw,
+                      meta={"usage": {"prompt_tokens": p_len, "completion_tokens": len(new),
+                                      "total_tokens": p_len + len(new)}})
 
     def score(self, messages, continuation, add_eot: bool = False) -> list[float]:
         torch = self.torch
@@ -111,6 +137,16 @@ class HFPeftBackend:
         return lp.tolist()
 
     def choice_logprobs(self, messages, options: list[str]) -> dict[str, float]:
+        # Single-pass fast path when every option maps to a distinct single first token (e.g. yes/no)
+        tok_ids = [self.tok(o, add_special_tokens=False)["input_ids"] for o in options]
+        if tok_ids and all(len(ids) == 1 for ids in tok_ids) and len({ids[0] for ids in tok_ids}) == len(options):
+            torch = self.torch
+            with torch.no_grad():
+                p_ids = self.tok(self.render(messages), return_tensors="pt", add_special_tokens=False).to(self.device)
+                out = self.model(**p_ids)
+                lp = torch.log_softmax(out.logits[0, -1].float(), -1)
+                raw = {o: float(lp[ids[0]]) for o, ids in zip(options, tok_ids)}
+            return normalize_logprobs(raw)
         raw = {o: float(sum(self.score(messages, o))) for o in options}
         return normalize_logprobs(raw)
 

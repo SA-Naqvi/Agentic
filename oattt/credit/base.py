@@ -52,13 +52,15 @@ class Chain(CreditModule):
 
 def _registry():
     from oattt.credit.episode_gate import EpisodeGate
+    from oattt.credit.episode_reinforce import EpisodeReinforce
+    from oattt.credit.exec_credit import ExecPivot, ExecRedundancy
     from oattt.credit.invalid_filter import InvalidFilter
     from oattt.credit.naive_dropin import NaiveDropIn
     from oattt.credit.prefix_rescue import PrefixRescue
     from oattt.credit.redundancy import Redundancy
     from oattt.credit.stream_anchor import StreamAnchor
-    return {c.name: c for c in [EpisodeGate, InvalidFilter, Redundancy, StreamAnchor,
-                                PrefixRescue, NaiveDropIn]}
+    return {c.name: c for c in [EpisodeGate, EpisodeReinforce, InvalidFilter, Redundancy,
+                                StreamAnchor, PrefixRescue, NaiveDropIn, ExecRedundancy, ExecPivot]}
 
 
 def make_credit(cfg: dict) -> CreditModule:
@@ -66,4 +68,7 @@ def make_credit(cfg: dict) -> CreditModule:
     reg = _registry()
     if c["name"] == "chain":
         return Chain(cfg, [reg[n](cfg, c.get(n, {})) for n in c["modules"]])
+    if c["name"] == "routed":
+        from oattt.credit.routed import RoutedCredit
+        return RoutedCredit(cfg, c.get("routed", c), reg)
     return reg[c["name"]](cfg, c.get(c["name"], {}))

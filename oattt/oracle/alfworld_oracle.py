@@ -83,6 +83,22 @@ class AlfworldOracle:
 
 
 # --------------------------------------------------------------- pure functions (unit-tested)
+def bellman_envelope(C: list[float]) -> list[float]:
+    """Enforce Bellman shortest-path consistency C*(s_t) <= min_{t' >= t} ((t' - t) + C(s_{t'})).
+
+    ALFWorld's `handcoded` expert is a finite-state heuristic that occasionally returns an empty
+    plan (`C = INF`) from valid off-path states even when the agent's own continuation reaches a
+    finite-cost state k steps later (e.g., C[1] = INF while C[8] = 10). Applying the backward
+    Bellman upper bound guarantees triangle-inequality consistency without altering exact planner
+    costs where C(s_t) <= 1 + C(s_{t+1}) already holds.
+    """
+    out = list(C)
+    for t in range(len(out) - 2, -1, -1):
+        if out[t + 1] != INF:
+            out[t] = min(out[t], 1.0 + out[t + 1])
+    return out
+
+
 def deltas(C: list[float]) -> list[float]:
     out = []
     for a, b in zip(C[:-1], C[1:]):
@@ -108,11 +124,13 @@ def true_tstar(C: list[float], jump: int = 2, budget: Optional[int] = None) -> O
     return None
 
 
-def summarize_costs(C, jump, budget, success) -> dict:
-    d = deltas(C)
+def summarize_costs(C, jump, budget, success, enforce_envelope: bool = True) -> dict:
+    C_clean = bellman_envelope(C) if enforce_envelope else list(C)
+    d = deltas(C_clean)
     return {
-        "C": [None if c == INF else c for c in C],
+        "C_raw": [None if c == INF else c for c in C],
+        "C": [None if c == INF else c for c in C_clean],
         "dC": [None if (math.isnan(x) or abs(x) == INF) else x for x in d],
-        "redundant": redundant_turns(C),
-        "tstar": None if success else true_tstar(C, jump, budget),
+        "redundant": redundant_turns(C_clean),
+        "tstar": None if success else true_tstar(C_clean, jump, budget),
     }

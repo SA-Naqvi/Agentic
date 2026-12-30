@@ -27,8 +27,9 @@ def token_nll(student_logits, targets):
 
 
 def token_kl(teacher_logits, student_logits):
-    """Forward KL(teacher || student) per position, full vocabulary."""
+    """Forward KL(teacher || student) per position, full vocabulary, using fused kl_div."""
     import torch
-    t_logp = torch.log_softmax(teacher_logits, -1)
-    s_logp = torch.log_softmax(student_logits, -1)
-    return (t_logp.exp() * (t_logp - s_logp)).sum(-1)
+    import torch.nn.functional as F
+    t_logp = F.log_softmax(teacher_logits, dim=-1)
+    s_logp = F.log_softmax(student_logits, dim=-1)
+    return F.kl_div(s_logp, t_logp, reduction="none", log_target=True).sum(dim=-1)
