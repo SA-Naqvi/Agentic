@@ -1,0 +1,9 @@
+# Orthogonal Systems Token-Compression Variant (evaluate paired against b0_compact.yaml)
+_base_: mfull_exec.yaml
+method: mfull_exec_compact
+llm:
+  max_new_tokens: 64
+agent:
+  compact_admissible: true
+  compress_history: true
+  history_k: 6

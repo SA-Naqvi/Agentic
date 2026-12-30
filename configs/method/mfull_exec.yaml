@@ -1,0 +1,37 @@
+# Canonical OaTTT (Execution-Grounded) — 100% prompt-matched to B0/B1/B2/B3 (history_k=8,
+# compact_admissible=false, compress_history=false) so zero prompt engineering confounds the main table.
+# Matches Paper Eq. (6) exactly: step-weighted NLL + unconditional KL(student || base).
+_base_: ../alfworld_pilot.yaml
+method: mfull_exec
+llm:
+  backend: hf_peft
+oracle:
+  enabled: false
+credit:
+  name: routed
+  stream_anchor:
+    m: 3
+    tau: 1.0
+    gamma: 0.95
+    eps: 1.0e-6
+    require_cross_task: true
+    dedup_episode: true
+    clip_negative: false
+  exec_pivot:
+    min_prefix: 1
+    max_stall: 3
+    require_subgoal: true
+  exec_redundancy:
+    floor: 0.0
+    prune_empty_detours: true
+    allow_first_inspect: true
+  routed:
+    success_modules: [stream_anchor, exec_redundancy, invalid_filter]
+    failure_modules: [exec_pivot, exec_redundancy, invalid_filter]
+    anchor_on_failure: true
+train:
+  enabled: true
+  loss: nll
+  steps_per_task: 1
+  min_weight: 0.05
+  kl_to_base: 0.10

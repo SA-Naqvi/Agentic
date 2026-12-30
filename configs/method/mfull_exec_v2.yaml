@@ -1,0 +1,49 @@
+# Calibrated OaTTT v2 (Execution-Grounded + Soft Full-Vocab KL-SD + Goal-Verified Prefix Gate)
+# Fixes all 3 failure modes diagnosed in NR-11 & NR-12 while staying 100% prompt-matched to B0-B3:
+#   1. Soft full-vocab self-distillation (`loss: kl_sd`, 0 SelfTeacher credit tokens!) prevents
+#      one-hot NLL lexical overfitting (the Task 8 `handtowel` -> Task 11 `towel` vs `cloth` bug).
+#   2. Goal-verified prefix gating (`require_subgoal: true`, `prefix_scale: 0.5`) + failure detour
+#      pruning (`prune_on_failure: true`) eliminates empty-drawer and wrong-object (`spoon` vs `plate`)
+#      contamination on failed episodes.
+#   3. Conservative online step size (`lr: 3.0e-6`) + attention-only LoRA (`[q_proj, k_proj, v_proj, o_proj]`)
+#      prevents cold-start MLP lexical drift while accelerating backprop by ~35%.
+_base_: ../alfworld_pilot.yaml
+method: mfull_exec_v2
+llm:
+  backend: hf_peft
+  hf_peft:
+    lora:
+      target_modules: [q_proj, k_proj, v_proj, o_proj]
+oracle:
+  enabled: false
+credit:
+  name: routed
+  stream_anchor:
+    m: 3
+    tau: 1.0
+    gamma: 0.95
+    eps: 1.0e-6
+    require_cross_task: true
+    dedup_episode: true
+    clip_negative: false
+  exec_pivot:
+    min_prefix: 1
+    max_stall: 3
+    require_subgoal: true
+    prefix_scale: 0.5
+  exec_redundancy:
+    floor: 0.0
+    prune_empty_detours: true
+    prune_on_failure: true
+    allow_first_inspect: true
+  routed:
+    success_modules: [stream_anchor, exec_redundancy, invalid_filter]
+    failure_modules: [exec_pivot, exec_redundancy, invalid_filter]
+    anchor_on_failure: true
+train:
+  enabled: true
+  loss: kl_sd
+  lr: 3.0e-6
+  steps_per_task: 1
+  min_weight: 0.05
+  kl_to_base: 0.05

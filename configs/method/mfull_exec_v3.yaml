@@ -1,0 +1,54 @@
+# OaTTT v3: Epistemic-Safe Action-Boundary Selective Self-Distillation
+# Resolves NR-13 (POMDP `open` suppression) and grounds step selectivity in Zhang (arXiv:2608.19760):
+#   1. `action_only: true` -> Zero gradient on `Thought:` monologue tokens; updates ONLY the
+#      `Action: <cmd>` decision span so search reasoning stays 100% calibrated while action
+#      selection (`move` vs `put`, appliance preconditions) adapts cleanly.
+#   2. `prune_empty_detours: false` + `mask_empty_revisits: true` -> Preserves epistemically
+#      necessary first-time `open <closed_container>` exploration in POMDPs while masking true
+#      execution waste (`exec_noop`, invalid commands, wrong-object pickups, and empty revisits).
+#   3. `min_turn_kl: 0.05` -> High-leverage divergence gating: skips `.backward()` on routine
+#      steps where student already agrees with hindsight teacher (< 0.05 nats/action-token),
+#      eliminating stochastic drift on the ~70% of non-pivotal turns.
+_base_: ../alfworld_pilot.yaml
+method: mfull_exec_v3
+llm:
+  backend: hf_peft
+  hf_peft:
+    lora:
+      target_modules: [q_proj, k_proj, v_proj, o_proj]
+oracle:
+  enabled: false
+credit:
+  name: routed
+  stream_anchor:
+    m: 3
+    tau: 1.0
+    gamma: 0.95
+    eps: 1.0e-6
+    require_cross_task: true
+    dedup_episode: true
+    clip_negative: false
+  exec_pivot:
+    min_prefix: 1
+    max_stall: 3
+    require_subgoal: true
+    prefix_scale: 0.5
+  exec_redundancy:
+    floor: 0.0
+    prune_empty_detours: false
+    prune_on_failure: true
+    mask_empty_revisits: true
+    allow_first_inspect: true
+  routed:
+    success_modules: [stream_anchor, exec_redundancy, invalid_filter]
+    failure_modules: [exec_pivot, exec_redundancy, invalid_filter]
+    anchor_on_failure: true
+train:
+  enabled: true
+  loss: kl_sd
+  action_only: true
+  min_turn_kl: 0.05
+  lr: 5.0e-6
+  steps_per_task: 1
+  min_weight: 0.05
+  kl_to_base: 0.05

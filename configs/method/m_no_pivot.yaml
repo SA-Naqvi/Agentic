@@ -1,0 +1,8 @@
+_base_: mfull_exec.yaml
+method: m_no_pivot
+credit:
+  name: routed
+  routed:
+    success_modules: [stream_anchor, exec_redundancy, invalid_filter]
+    failure_modules: [episode_gate, invalid_filter]
+    anchor_on_failure: false

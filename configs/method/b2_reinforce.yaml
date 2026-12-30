@@ -1,0 +1,15 @@
+# B2b: Online Trajectory-Level REINFORCE with scalar running-mean return baseline (no step credit)
+_base_: ../alfworld_pilot.yaml
+method: b2_reinforce
+llm: {backend: hf_peft}
+oracle: {enabled: false}
+credit:
+  name: chain
+  modules: [episode_reinforce, invalid_filter]
+  episode_reinforce: {init_baseline: 0.5, ema_alpha: 0.1, neg_scale: 0.5}
+train:
+  enabled: true
+  loss: nll
+  steps_per_task: 1
+  allow_negative_weights: true
+  kl_to_base: 0.10

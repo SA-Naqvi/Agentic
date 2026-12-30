@@ -1,7 +1,11 @@
 .venv/
 __pycache__/
 *.pyc
-runs/
-figures/
-configs/server_check.yaml
 .pytest_cache/
+configs/server_check.yaml
+figures/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.zip

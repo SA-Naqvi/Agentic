@@ -7,6 +7,7 @@ Compares:
 """
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
@@ -21,17 +22,30 @@ from oattt.stream.task_order import make_stream
 from oattt.utils.config import load_config
 from oattt.utils.seed import derive_seed, set_seed
 
+
 def main():
-    cfg = load_config("configs/method/mfull.yaml", [
-        "stream.n_tasks=10",
-        "seed=1",
-        "stream.order_seed=2",
+    ap = argparse.ArgumentParser(description="Evaluate backward or held-out transfer on adapted checkpoints.")
+    ap.add_argument("--config", default="configs/method/mfull.yaml")
+    ap.add_argument("--n-tasks", type=int, default=10)
+    ap.add_argument("--seed", type=int, default=0, help="0 matches stream early-task replay; !=0 tests fresh sampling")
+    ap.add_argument("--order-seed", type=int, default=0, help="0 replays T_0..T_{n-1} of stream; !=0 tests unseen order")
+    ap.add_argument("--split", default=None, help="Optional env.split override (e.g. valid_unseen)")
+    ap.add_argument("--out", default="runs/backward_transfer/summary.json")
+    args = ap.parse_args()
+
+    overrides = [
+        f"stream.n_tasks={args.n_tasks}",
+        f"seed={args.seed}",
+        f"stream.order_seed={args.order_seed}",
         "train.enabled=false",
-        "oracle.enabled=false"
-    ])
+        "oracle.enabled=false",
+    ]
+    if args.split:
+        overrides.append(f"env.split={args.split}")
+    cfg = load_config(args.config, overrides)
     set_seed(cfg["seed"])
     
-    tasks = make_stream(load_tasks(cfg), 10, cfg["stream"]["order_seed"])
+    tasks = make_stream(load_tasks(cfg), args.n_tasks, cfg["stream"]["order_seed"])
     env = make_env(cfg)
     backend = make_backend(cfg)
     
@@ -61,8 +75,8 @@ def main():
     env.close()
     
     # Save results
-    os.makedirs("runs/backward_transfer", exist_ok=True)
-    out_file = "runs/backward_transfer/summary.json"
+    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+    out_file = args.out
     with open(out_file, "w") as f:
         json.dump(results, f, indent=2)
         

@@ -1,0 +1,9 @@
+# Paired frozen baseline for the Systems Token-Compression Ablation
+_base_: b0_frozen.yaml
+method: b0_compact
+llm:
+  max_new_tokens: 64
+agent:
+  compact_admissible: true
+  compress_history: true
+  history_k: 6

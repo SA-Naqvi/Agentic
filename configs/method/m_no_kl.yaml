@@ -1,0 +1,5 @@
+# Single-variable ablation: remove ONLY unconditional KL regularizer (kl_to_base: 0.10 -> 0.0)
+_base_: mfull_exec.yaml
+method: m_no_kl
+train:
+  kl_to_base: 0.0
