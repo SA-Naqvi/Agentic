@@ -1,0 +1,40 @@
+{
+  "run_name": "b0_frozen_t0_hf_s0_n30",
+  "token_accounting_mode": "logged_usage",
+  "n_tasks": 30,
+  "n_success": 14,
+  "tsr_pct": 46.67,
+  "total_turns": 1078,
+  "invalid_turn_pct": 13.17,
+  "state_unchanged_turn_pct": 52.97,
+  "grand_total_tokens": 1133648,
+  "tokens_per_task": 37788,
+  "rollout_tokens": 1133648,
+  "rollout_prompt_tokens": 1095637,
+  "rollout_completion_tokens": 38011,
+  "teacher_credit_tokens": 0,
+  "lora_update_tokens": 0,
+  "prompt_breakdown": {
+    "system_and_rules": 353561,
+    "memory_buffer": 0,
+    "task_and_obs": 277952,
+    "sliding_history": 249223,
+    "admissible_actions": 214901
+  },
+  "waste_diagnostics": {
+    "teacher_credit_overhead_pct": 0.0,
+    "admissible_list_share_pct": 18.96,
+    "sliding_history_share_pct": 21.98,
+    "rollout_detour_or_invalid_pct": 52.55,
+    "projected_token_savings_with_mfull_exec": 134938,
+    "projected_token_savings_pct": 11.9
+  },
+  "wall_clock_sec": {
+    "total_sec": 8041.31,
+    "mean_per_task_sec": 268.04,
+    "episode_rollout_sec": 8041.31,
+    "credit_assignment_sec": 0.0,
+    "lora_update_sec": 0.0,
+    "eval_oracle_sec": 0.0
+  }
+}

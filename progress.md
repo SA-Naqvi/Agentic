@@ -2,7 +2,7 @@
 
 **Paper Title:** *Safe Step-Level Credit Assignment for Single-Attempt Online Test-Time Training of Long-Horizon Agents*\
 **Target Venues:** NeurIPS / ICML / ICLR / COLM Main Track (Tier B) + Fast-Track PhD-Committee arXiv Preprint (Tier A)\
-**Last Updated:** 2026-12-30\
+**Last Updated:** 2026-12-31\
 **Unit Test Status:** `61 / 61 passing` (`pytest -q`, Windows & WSL2)
 
 > **Rule Reminder (`AGENTS.md`):** Update this file and [`docs/RUNS_ARCHIVE.md`](docs/RUNS_ARCHIVE.md)—and run `python scripts/profile_flamegraph.py --run <run_dir>`—immediately after **every** experimental run, including negative results.
@@ -44,7 +44,8 @@
 
 | Run Directory | Method | Backend (Quant) | TSR (%) | AUAC (%) | 1st $\rightarrow$ 2nd Half | Steps (All / Succ) | Invalid (%) | State-Unchanged (%) | Tokens (Total / Task) |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `runs/b0_frozen_hf_s0_n30` | `B0` Frozen (ReAct) | `hf_peft` (4-bit NF4) | **56.67%** (17/30) | 41.93% | 53.3% $\rightarrow$ **60.0%** | 33.13 / 20.24 | 15.59% | 54.33% | 1,037,047 (34,568) |
+| `runs/b0_frozen_t0_hf_s0_n30` | **`B0` Frozen (`temp=0.0` Greedy)** | `hf_peft` (4-bit NF4) | **46.67%** (14/30) | **31.81%** | **33.3% $\rightarrow$ 60.0%** | 35.93 / 19.86 | 13.17% | 52.97% | 1,133,648 (37,788) |
+| `runs/b0_frozen_hf_s0_n30` | `B0` Frozen (`temp=0.7` Sampled) | `hf_peft` (4-bit NF4) | 56.67% (17/30) | 41.93% | 53.3% $\rightarrow$ 60.0% | 33.13 / 20.24 | 15.59% | 54.33% | 1,037,047 (34,568) |
 | `runs/b1_retrieved_hf_s0_n30` | `B1b` BM25 Retrieved Memory | `hf_peft` (4-bit NF4) | 53.33% (16/30) | **51.15%** | **60.0% $\rightarrow$ 46.7%** | **30.57** / **13.56** | **8.18%** | 56.38% | 1,115,486 (37,183) |
 | `runs/b2_reinforce_hf_s0_n30` | `B2b` Online REINFORCE (`kl=0.1`) | `hf_peft` (4-bit NF4) | 50.00% (15/30) | 39.08% | 46.7% $\rightarrow$ 53.3% | 33.47 / 16.93 | 13.15% | 53.80% | 2,891,975 (96,399) |
 | `runs/mfull_oattt_stream` | `M-Full` Legacy (`SelfTeacher`, `loss=kl_sd`) | `hf_peft` (4-bit NF4) | 50.00% (15/30) | 34.90% | 40.0% $\rightarrow$ **60.0%** | 33.20 / 16.40 | 12.15% | **44.58%** | 2,895,471 (96,516) |
