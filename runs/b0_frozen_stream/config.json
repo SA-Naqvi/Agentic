@@ -1,0 +1,122 @@
+{
+  "seed": 0,
+  "run_name": "b0_frozen_stream",
+  "out_dir": "runs",
+  "llm": {
+    "backend": "openai_server",
+    "model_name": "Qwen/Qwen3-8B",
+    "hf_revision": "main",
+    "enable_thinking": false,
+    "temperature": 0.7,
+    "max_new_tokens": 256,
+    "openai_server": {
+      "base_url": "http://localhost:1234/v1",
+      "api_key": "local",
+      "model": "qwen3-4b",
+      "timeout_s": 120,
+      "retries": 4,
+      "retry_wait_s": 5,
+      "thinking_off_method": "no_think_suffix",
+      "supports_logprobs": false,
+      "supports_seed_determinism": true,
+      "choice_method": "auto",
+      "choice_samples": 5,
+      "choice_sample_temperature": 0.7
+    },
+    "hf_peft": {
+      "load_in_4bit": true,
+      "bnb_quant_type": "nf4",
+      "bnb_double_quant": true,
+      "compute_dtype": "bfloat16",
+      "attn_implementation": "sdpa",
+      "gradient_checkpointing": true,
+      "lora": {
+        "r": 16,
+        "alpha": 32,
+        "dropout": 0.05,
+        "target_modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ]
+      }
+    }
+  },
+  "server_check": {
+    "models": [
+      "qwen3-8b",
+      "qwen3-4b",
+      "qwen/qwen3-8b",
+      "text-embedding-nomic-embed-text-v1.5"
+    ],
+    "model": "qwen3-4b",
+    "is_gguf": true,
+    "chat_ok": true,
+    "tokens_per_s": 3.2,
+    "supports_logprobs": false,
+    "thinking_off_method": "no_think_suffix",
+    "deterministic_t0": true,
+    "deterministic_t07_seeded": true,
+    "server_kind": "lmstudio",
+    "server_format": "gguf"
+  },
+  "agent": {
+    "react": true,
+    "history_k": 8,
+    "show_admissible": true,
+    "rules_hint": true,
+    "max_steps": 50
+  },
+  "credit": {
+    "name": "episode_gate",
+    "normalize": "tokens"
+  },
+  "train": {
+    "enabled": false,
+    "loss": "nll",
+    "lr": 1e-05,
+    "weight_decay": 0.0,
+    "steps_per_task": 2,
+    "grad_clip": 1.0,
+    "max_turns_per_step": 64,
+    "kl_to_base": 0.0
+  },
+  "stream": {
+    "n_tasks": 30,
+    "order_seed": 0,
+    "probe_every": 50,
+    "probe_size": 30
+  },
+  "logging": {
+    "wandb": false
+  },
+  "env": {
+    "name": "alfworld",
+    "data_dir": null,
+    "split": "train",
+    "task_types": "all",
+    "expert_type": "handcoded",
+    "state_abstraction": "coarse"
+  },
+  "oracle": {
+    "enabled": false,
+    "mode": "replay",
+    "max_expert_steps": 60,
+    "tstar_jump": 2
+  },
+  "pilot": {
+    "n_tasks": 300,
+    "anchor_m": 3,
+    "prefix_q": 0.3,
+    "gate": {
+      "anchor_min": 0.2,
+      "safe_min": 0.6,
+      "motivation_min": 0.15
+    }
+  },
+  "method": "b0_frozen"
+}

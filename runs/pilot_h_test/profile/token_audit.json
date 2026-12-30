@@ -1,0 +1,39 @@
+{
+  "run_name": "pilot_h_test",
+  "n_tasks": 20,
+  "n_success": 6,
+  "tsr_pct": 30.0,
+  "total_turns": 801,
+  "invalid_turn_pct": 11.86,
+  "state_unchanged_turn_pct": 56.55,
+  "grand_total_tokens": 1186551,
+  "tokens_per_task": 59328,
+  "rollout_tokens": 647711,
+  "rollout_prompt_tokens": 621835,
+  "rollout_completion_tokens": 25876,
+  "teacher_credit_tokens": 538840,
+  "lora_update_tokens": 0,
+  "prompt_breakdown": {
+    "system_and_rules": 228285,
+    "memory_buffer": 0,
+    "task_and_obs": 115546,
+    "sliding_history": 157421,
+    "admissible_actions": 120583
+  },
+  "waste_diagnostics": {
+    "teacher_credit_overhead_pct": 45.41,
+    "admissible_list_share_pct": 10.16,
+    "sliding_history_share_pct": 13.27,
+    "rollout_detour_or_invalid_pct": 54.52,
+    "projected_token_savings_with_mfull_exec": 619829,
+    "projected_token_savings_pct": 52.24
+  },
+  "wall_clock_sec": {
+    "total_sec": 4474.65,
+    "mean_per_task_sec": 223.73,
+    "episode_rollout_sec": 801.45,
+    "credit_assignment_sec": 115.3,
+    "lora_update_sec": 0.0,
+    "eval_oracle_sec": 3557.9
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "run_name": "mfull_oattt_stream",
+  "n_tasks": 30,
+  "n_success": 15,
+  "tsr_pct": 50.0,
+  "total_turns": 996,
+  "invalid_turn_pct": 12.15,
+  "state_unchanged_turn_pct": 44.58,
+  "grand_total_tokens": 2895471,
+  "tokens_per_task": 96516,
+  "rollout_tokens": 820720,
+  "rollout_prompt_tokens": 787694,
+  "rollout_completion_tokens": 33026,
+  "teacher_credit_tokens": 1648632,
+  "lora_update_tokens": 426119,
+  "prompt_breakdown": {
+    "system_and_rules": 283860,
+    "memory_buffer": 0,
+    "task_and_obs": 149505,
+    "sliding_history": 194613,
+    "admissible_actions": 159716
+  },
+  "waste_diagnostics": {
+    "teacher_credit_overhead_pct": 56.94,
+    "admissible_list_share_pct": 5.52,
+    "sliding_history_share_pct": 6.72,
+    "rollout_detour_or_invalid_pct": 44.25,
+    "projected_token_savings_with_mfull_exec": 1751735,
+    "projected_token_savings_pct": 60.5
+  },
+  "wall_clock_sec": {
+    "total_sec": 11604.77,
+    "mean_per_task_sec": 386.83,
+    "episode_rollout_sec": 6775.39,
+    "credit_assignment_sec": 3166.58,
+    "lora_update_sec": 1662.8,
+    "eval_oracle_sec": 0.0
+  }
+}

@@ -1,0 +1,1 @@
+{"type": "header", "time": "2026-11-22T12:09:09", "git_hash": "82c37209f411c283d1f28a3064af6d039265d38f", "config_hash": "fc0699504e3f", "backend": {"backend": "openai_server", "base_url": "http://localhost:1234/v1", "model": "qwen3-4b", "thinking_off": "no_think_suffix"}, "phase": "pilot"}

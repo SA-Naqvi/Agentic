@@ -1,0 +1,39 @@
+{
+  "run_name": "smoke_openai_server_1795190688",
+  "n_tasks": 1,
+  "n_success": 0,
+  "tsr_pct": 0.0,
+  "total_turns": 50,
+  "invalid_turn_pct": 54.0,
+  "state_unchanged_turn_pct": 66.0,
+  "grand_total_tokens": 40182,
+  "tokens_per_task": 40182,
+  "rollout_tokens": 40182,
+  "rollout_prompt_tokens": 38798,
+  "rollout_completion_tokens": 1384,
+  "teacher_credit_tokens": 0,
+  "lora_update_tokens": 0,
+  "prompt_breakdown": {
+    "system_and_rules": 14250,
+    "memory_buffer": 0,
+    "task_and_obs": 7962,
+    "sliding_history": 7900,
+    "admissible_actions": 8686
+  },
+  "waste_diagnostics": {
+    "teacher_credit_overhead_pct": 0.0,
+    "admissible_list_share_pct": 21.62,
+    "sliding_history_share_pct": 19.66,
+    "rollout_detour_or_invalid_pct": 66.69,
+    "projected_token_savings_with_mfull_exec": 4802,
+    "projected_token_savings_pct": 11.95
+  },
+  "wall_clock_sec": {
+    "total_sec": 58.59,
+    "mean_per_task_sec": 58.59,
+    "episode_rollout_sec": 58.59,
+    "credit_assignment_sec": 0.0,
+    "lora_update_sec": 0.0,
+    "eval_oracle_sec": 0.0
+  }
+}

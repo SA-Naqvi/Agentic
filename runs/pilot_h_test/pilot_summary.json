@@ -1,0 +1,44 @@
+{
+  "n": 20,
+  "base_success": 0.3,
+  "valid_prefix_yield": {
+    "n": 10,
+    "n_failed_total": 14,
+    "pooled": 0.188,
+    "mean": 0.188
+  },
+  "tstar_accuracy": {
+    "n": 10,
+    "exact": 0.0,
+    "within_1": 0.0,
+    "safe_le": 0.0
+  },
+  "tstar_accuracy_conservative_cut": {
+    "n": 10,
+    "exact": 0.0,
+    "within_1": 0.1,
+    "safe_le": 0.1
+  },
+  "redundant_fraction": {
+    "n_episodes": 6,
+    "n_turns": 101,
+    "fraction": 0.5544554455445545
+  },
+  "anchor_hit_rate": 0.9063670411985019,
+  "anchor_hit_rate_by_m": {
+    "2": 0.9313358302122348,
+    "3": 0.9063670411985019,
+    "5": 0.8801498127340824
+  },
+  "redundancy_judge": {
+    "n": 101,
+    "precision": 0.6292134831460674,
+    "recall": 1.0,
+    "f1": 0.7724137931034483,
+    "base_rate": 0.5544554455445545
+  },
+  "oracle_tstar_found": 0.7142857142857143,
+  "decision_gate": [
+    "t_hat<=t* rate 0.00 < 0.6: prefix rescue only, no correction"
+  ]
+}

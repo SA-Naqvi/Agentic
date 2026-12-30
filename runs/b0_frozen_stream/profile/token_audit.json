@@ -1,0 +1,39 @@
+{
+  "run_name": "b0_frozen_stream",
+  "n_tasks": 30,
+  "n_success": 13,
+  "tsr_pct": 43.33,
+  "total_turns": 1010,
+  "invalid_turn_pct": 8.71,
+  "state_unchanged_turn_pct": 51.78,
+  "grand_total_tokens": 837807,
+  "tokens_per_task": 27927,
+  "rollout_tokens": 837807,
+  "rollout_prompt_tokens": 804984,
+  "rollout_completion_tokens": 32823,
+  "teacher_credit_tokens": 0,
+  "lora_update_tokens": 0,
+  "prompt_breakdown": {
+    "system_and_rules": 287850,
+    "memory_buffer": 0,
+    "task_and_obs": 156812,
+    "sliding_history": 192810,
+    "admissible_actions": 167512
+  },
+  "waste_diagnostics": {
+    "teacher_credit_overhead_pct": 0.0,
+    "admissible_list_share_pct": 19.99,
+    "sliding_history_share_pct": 23.01,
+    "rollout_detour_or_invalid_pct": 51.49,
+    "projected_token_savings_with_mfull_exec": 104746,
+    "projected_token_savings_pct": 12.5
+  },
+  "wall_clock_sec": {
+    "total_sec": 1225.95,
+    "mean_per_task_sec": 40.87,
+    "episode_rollout_sec": 1225.95,
+    "credit_assignment_sec": 0.0,
+    "lora_update_sec": 0.0,
+    "eval_oracle_sec": 0.0
+  }
+}

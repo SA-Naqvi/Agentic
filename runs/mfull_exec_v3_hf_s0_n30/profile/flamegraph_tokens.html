@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>OaTTT AI Token Flame Graph — mfull_exec_v3_hf_s0_n30</title>
+<style>
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px 28px; }
+  h1 { font-size: 20px; margin: 0 0 6px 0; color: #e2e8f0; }
+  .sub { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 12px 14px; }
+  .card .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
+  .card .v { font-size: 20px; font-weight: 700; margin-top: 4px; color: #38bdf8; }
+  .card .v.warn { color: #fb923c; }
+  .card .v.good { color: #4ade80; }
+  .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+  input[type=text] { background: #1e293b; border: 1px solid #475569; color: #f8fafc; padding: 6px 10px; border-radius: 6px; width: 260px; }
+  button { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  button:hover { background: #475569; }
+  #details { font-size: 13px; color: #cbd5e1; background: #1e293b; padding: 8px 12px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #334155; }
+  #chart { width: 100%; overflow-x: hidden; background: #0b1120; border: 1px solid #334155; border-radius: 8px; padding: 8px 0; }
+  .frame { cursor: pointer; transition: opacity 0.12s; }
+  .frame:hover { opacity: 0.85; stroke: #f8fafc; stroke-width: 1px; }
+  .label { font-size: 11.5px; fill: #0f172a; font-weight: 600; pointer-events: none; }
+</style>
+</head>
+<body>
+  <h1>OaTTT AI Token Flame Graph — mfull_exec_v3_hf_s0_n30</h1>
+  <div class="sub">Tasks: 30 | TSR: 36.67% | Total Tokens: 1,457,497 (48,583/task) | Wall Time: 46,825.9s (1560.9s/task)</div>
+  <div class="cards">
+    <div class="card"><div class="k">Rollout Tokens</div><div class="v">1,144,612</div></div>
+    <div class="card"><div class="k">SelfTeacher Overhead</div><div class="v good">0 (0.0%)</div></div>
+    <div class="card"><div class="k">LoRA Update Tokens</div><div class="v">312,885</div></div>
+    <div class="card"><div class="k">Rollout Detour/Invalid Share</div><div class="v warn">52.54%</div></div>
+    <div class="card"><div class="k">Est. Savings w/ mfull_exec</div><div class="v good">-9.34% (136,168 tok)</div></div>
+  </div>
+  <div class="toolbar">
+    <button onclick="resetZoom()">Reset Zoom</button>
+    <input id="search" type="text" placeholder="Highlight frames (e.g. self_teacher, admissible, detour)..." oninput="render()"/>
+  </div>
+  <div id="details">Hover or click any frame to inspect exact tokens and share of total budget.</div>
+  <div id="chart"></div>
+<script>
+const ROOT = {"name": "all", "value": 1457497, "children": [{"name": "mfull_exec_v3_hf_s0_n30", "value": 1457497, "children": [{"name": "pick_and_place_simple", "value": 447675, "children": [{"name": "1_episode_rollout", "value": 286716, "children": [{"name": "prompt_prefill", "value": 275139, "children": [{"name": "system_and_rules", "value": 107726, "children": []}, {"name": "sliding_history", "value": 69863, "children": []}, {"name": "task_and_current_obs", "value": 57017, "children": []}, {"name": "admissible_actions", "value": 40533, "children": []}]}, {"name": "completion_decode", "value": 11577, "children": [{"name": "productive_turn", "value": 5760, "children": []}, {"name": "unchanged_detour_turn", "value": 4635, "children": []}, {"name": "invalid_turn", "value": 1182, "children": []}]}]}, {"name": "3_lora_update", "value": 160959, "children": [{"name": "teacher_hindsight_kl_forward", "value": 59789, "children": []}, {"name": "student_forward_backward", "value": 50585, "children": []}, {"name": "base_kl_regularizer_forward", "value": 50585, "children": []}]}]}, {"name": "pick_clean_then_place_in_recep", "value": 345635, "children": [{"name": "1_episode_rollout", "value": 308135, "children": [{"name": "prompt_prefill", "value": 298072, "children": [{"name": "system_and_rules", "value": 91432, "children": []}, {"name": "task_and_current_obs", "value": 77775, "children": []}, {"name": "sliding_history", "value": 69347, "children": []}, {"name": "admissible_actions", "value": 59518, "children": []}]}, {"name": "completion_decode", "value": 10063, "children": [{"name": "productive_turn", "value": 5065, "children": []}, {"name": "unchanged_detour_turn", "value": 3823, "children": []}, {"name": "invalid_turn", "value": 1175, "children": []}]}]}, {"name": "3_lora_update", "value": 37500, "children": [{"name": "teacher_hindsight_kl_forward", "value": 14076, "children": []}, {"name": "student_forward_backward", "value": 11712, "children": []}, {"name": "base_kl_regularizer_forward", "value": 11712, "children": []}]}]}, {"name": "pick_cool_then_place_in_recep", "value": 297717, "children": [{"name": "1_episode_rollout", "value": 297717, "children": [{"name": "prompt_prefill", "value": 289057, "children": [{"name": "system_and_rules", "value": 82340, "children": []}, {"name": "task_and_current_obs", "value": 78504, "children": []}, {"name": "sliding_history", "value": 64239, "children": []}, {"name": "admissible_actions", "value": 63974, "children": []}]}, {"name": "completion_decode", "value": 8660, "children": [{"name": "productive_turn", "value": 4823, "children": []}, {"name": "unchanged_detour_turn", "value": 2260, "children": []}, {"name": "invalid_turn", "value": 1577, "children": []}]}]}]}, {"name": "pick_two_obj_and_place", "value": 246466, "children": [{"name": "1_episode_rollout", "value": 171490, "children": [{"name": "prompt_prefill", "value": 165328, "children": [{"name": "system_and_rules", "value": 58417, "children": []}, {"name": "sliding_history", "value": 39187, "children": []}, {"name": "task_and_current_obs", "value": 38959, "children": []}, {"name": "admissible_actions", "value": 28765, "children": []}]}, {"name": "completion_decode", "value": 6162, "children": [{"name": "unchanged_detour_turn", "value": 3310, "children": []}, {"name": "productive_turn", "value": 2136, "children": []}, {"name": "invalid_turn", "value": 716, "children": []}]}]}, {"name": "3_lora_update", "value": 74976, "children": [{"name": "teacher_hindsight_kl_forward", "value": 28680, "children": []}, {"name": "student_forward_backward", "value": 23148, "children": []}, {"name": "base_kl_regularizer_forward", "value": 23148, "children": []}]}]}, {"name": "pick_heat_then_place_in_recep", "value": 120004, "children": [{"name": "1_episode_rollout", "value": 80554, "children": [{"name": "prompt_prefill", "value": 78535, "children": [{"name": "task_and_current_obs", "value": 25826, "children": []}, {"name": "admissible_actions", "value": 20570, "children": []}, {"name": "system_and_rules", "value": 20012, "children": []}, {"name": "sliding_history", "value": 12127, "children": []}]}, {"name": "completion_decode", "value": 2019, "children": [{"name": "productive_turn", "value": 902, "children": []}, {"name": "unchanged_detour_turn", "value": 875, "children": []}, {"name": "invalid_turn", "value": 242, "children": []}]}]}, {"name": "3_lora_update", "value": 39450, "children": [{"name": "teacher_hindsight_kl_forward", "value": 13830, "children": []}, {"name": "student_forward_backward", "value": 12810, "children": []}, {"name": "base_kl_regularizer_forward", "value": 12810, "children": []}]}]}]}]};
+const UNIT = "tokens";
+let focusNode = ROOT;
+
+function colorFor(name) {
+  if (name.includes("self_teacher") || name.includes("invalid") || name.includes("detour")) return "#fb923c";
+  if (name.includes("memory")) return "#f472b6";
+  if (name.includes("lora_update") || name.includes("backprop")) return "#a78bfa";
+  if (name.includes("admissible") || name.includes("history")) return "#facc15";
+  if (name.includes("productive") || name.includes("valid")) return "#4ade80";
+  if (name.includes("oracle")) return "#94a3b8";
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+  return `hsl(${190 + (h % 55)}, 78%, 62%)`;
+}
+
+function maxDepth(n) {
+  if (!n.children || !n.children.length) return 1;
+  return 1 + Math.max(...n.children.map(maxDepth));
+}
+
+function resetZoom() { focusNode = ROOT; render(); }
+
+function render() {
+  const container = document.getElementById("chart");
+  const W = Math.max(700, container.clientWidth - 16);
+  const rowH = 24;
+  const depth = maxDepth(focusNode);
+  const H = depth * (rowH + 2) + 12;
+  const q = (document.getElementById("search").value || "").toLowerCase().trim();
+  const total = ROOT.value || 1;
+  const baseVal = focusNode.value || 1;
+
+  let rects = [];
+  function walk(node, x0, w, level) {
+    const y = 6 + level * (rowH + 2);
+    const match = q && node.name.toLowerCase().includes(q);
+    const fill = match ? "#ef4444" : colorFor(node.name);
+    const pctTotal = ((node.value / total) * 100).toFixed(2);
+    const pctView = ((node.value / baseVal) * 100).toFixed(1);
+    rects.push({node, x: x0, y, w, fill, pctTotal, pctView});
+    if (!node.children) return;
+    let cx = x0;
+    for (const ch of node.children) {
+      const cw = (ch.value / baseVal) * W;
+      if (cw >= 1.0) walk(ch, cx, cw, level + 1);
+      cx += cw;
+    }
+  }
+  walk(focusNode, 8, W, 0);
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("width", W + 16);
+  svg.setAttribute("height", H);
+
+  for (const r of rects) {
+    const g = document.createElementNS(svgNS, "g");
+    const rect = document.createElementNS(svgNS, "rect");
+    rect.setAttribute("x", r.x);
+    rect.setAttribute("y", r.y);
+    rect.setAttribute("width", Math.max(1, r.w - 1));
+    rect.setAttribute("height", rowH);
+    rect.setAttribute("rx", 3);
+    rect.setAttribute("fill", r.fill);
+    rect.setAttribute("class", "frame");
+    const msg = `${r.node.name} — ${r.node.value.toLocaleString()} ${UNIT} (${r.pctTotal}% of run, ${r.pctView}% of zoom)`;
+    rect.addEventListener("mouseenter", () => { document.getElementById("details").textContent = msg; });
+    rect.addEventListener("click", () => { focusNode = r.node; render(); });
+    g.appendChild(rect);
+
+    if (r.w > 52) {
+      const txt = document.createElementNS(svgNS, "text");
+      txt.setAttribute("x", r.x + 5);
+      txt.setAttribute("y", r.y + 16);
+      txt.setAttribute("class", "label");
+      const maxChars = Math.floor((r.w - 10) / 6.8);
+      const label = `${r.node.name} (${r.pctTotal}%)`;
+      txt.textContent = label.length > maxChars ? label.slice(0, Math.max(3, maxChars - 1)) + "…" : label;
+      g.appendChild(txt);
+    }
+    svg.appendChild(g);
+  }
+  container.innerHTML = "";
+  container.appendChild(svg);
+}
+window.addEventListener("resize", render);
+render();
+</script>
+</body>
+</html>

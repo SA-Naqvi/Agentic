@@ -1,0 +1,39 @@
+{
+  "run_name": "b2_smoke_test",
+  "n_tasks": 1,
+  "n_success": 1,
+  "tsr_pct": 100.0,
+  "total_turns": 9,
+  "invalid_turn_pct": 11.11,
+  "state_unchanged_turn_pct": 22.22,
+  "grand_total_tokens": 14075,
+  "tokens_per_task": 14075,
+  "rollout_tokens": 7037,
+  "rollout_prompt_tokens": 6748,
+  "rollout_completion_tokens": 289,
+  "teacher_credit_tokens": 0,
+  "lora_update_tokens": 7038,
+  "prompt_breakdown": {
+    "system_and_rules": 2565,
+    "memory_buffer": 0,
+    "task_and_obs": 1458,
+    "sliding_history": 1113,
+    "admissible_actions": 1612
+  },
+  "waste_diagnostics": {
+    "teacher_credit_overhead_pct": 0.0,
+    "admissible_list_share_pct": 11.45,
+    "sliding_history_share_pct": 7.91,
+    "rollout_detour_or_invalid_pct": 23.87,
+    "projected_token_savings_with_mfull_exec": 784,
+    "projected_token_savings_pct": 5.57
+  },
+  "wall_clock_sec": {
+    "total_sec": 75.04,
+    "mean_per_task_sec": 75.04,
+    "episode_rollout_sec": 50.15,
+    "credit_assignment_sec": 0.0,
+    "lora_update_sec": 24.89,
+    "eval_oracle_sec": 0.0
+  }
+}

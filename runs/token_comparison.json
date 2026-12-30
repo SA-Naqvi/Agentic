@@ -1,0 +1,470 @@
+[
+  {
+    "run_name": "b0_frozen_stream",
+    "n_tasks": 30,
+    "n_success": 13,
+    "tsr_pct": 43.33,
+    "total_turns": 1010,
+    "invalid_turn_pct": 8.71,
+    "state_unchanged_turn_pct": 51.78,
+    "grand_total_tokens": 837807,
+    "tokens_per_task": 27927,
+    "rollout_tokens": 837807,
+    "rollout_prompt_tokens": 804984,
+    "rollout_completion_tokens": 32823,
+    "teacher_credit_tokens": 0,
+    "lora_update_tokens": 0,
+    "prompt_breakdown": {
+      "system_and_rules": 287850,
+      "memory_buffer": 0,
+      "task_and_obs": 156812,
+      "sliding_history": 192810,
+      "admissible_actions": 167512
+    },
+    "waste_diagnostics": {
+      "teacher_credit_overhead_pct": 0.0,
+      "admissible_list_share_pct": 19.99,
+      "sliding_history_share_pct": 23.01,
+      "rollout_detour_or_invalid_pct": 51.49,
+      "projected_token_savings_with_mfull_exec": 104746,
+      "projected_token_savings_pct": 12.5
+    },
+    "wall_clock_sec": {
+      "total_sec": 1225.95,
+      "mean_per_task_sec": 40.87,
+      "episode_rollout_sec": 1225.95,
+      "credit_assignment_sec": 0.0,
+      "lora_update_sec": 0.0,
+      "eval_oracle_sec": 0.0
+    }
+  },
+  {
+    "run_name": "b2_sft_stream",
+    "n_tasks": 30,
+    "n_success": 14,
+    "tsr_pct": 46.67,
+    "total_turns": 1087,
+    "invalid_turn_pct": 13.98,
+    "state_unchanged_turn_pct": 51.89,
+    "grand_total_tokens": 1105264,
+    "tokens_per_task": 36842,
+    "rollout_tokens": 889224,
+    "rollout_prompt_tokens": 851341,
+    "rollout_completion_tokens": 37883,
+    "teacher_credit_tokens": 0,
+    "lora_update_tokens": 216040,
+    "prompt_breakdown": {
+      "system_and_rules": 309795,
+      "memory_buffer": 0,
+      "task_and_obs": 164642,
+      "sliding_history": 201102,
+      "admissible_actions": 175802
+    },
+    "waste_diagnostics": {
+      "teacher_credit_overhead_pct": 0.0,
+      "admissible_list_share_pct": 15.91,
+      "sliding_history_share_pct": 18.19,
+      "rollout_detour_or_invalid_pct": 51.57,
+      "projected_token_savings_with_mfull_exec": 109554,
+      "projected_token_savings_pct": 9.91
+    },
+    "wall_clock_sec": {
+      "total_sec": 8734.37,
+      "mean_per_task_sec": 291.15,
+      "episode_rollout_sec": 7339.84,
+      "credit_assignment_sec": 0.2,
+      "lora_update_sec": 1394.44,
+      "eval_oracle_sec": 0.0
+    }
+  },
+  {
+    "run_name": "b2_smoke_test",
+    "n_tasks": 1,
+    "n_success": 1,
+    "tsr_pct": 100.0,
+    "total_turns": 9,
+    "invalid_turn_pct": 11.11,
+    "state_unchanged_turn_pct": 22.22,
+    "grand_total_tokens": 14075,
+    "tokens_per_task": 14075,
+    "rollout_tokens": 7037,
+    "rollout_prompt_tokens": 6748,
+    "rollout_completion_tokens": 289,
+    "teacher_credit_tokens": 0,
+    "lora_update_tokens": 7038,
+    "prompt_breakdown": {
+      "system_and_rules": 2565,
+      "memory_buffer": 0,
+      "task_and_obs": 1458,
+      "sliding_history": 1113,
+      "admissible_actions": 1612
+    },
+    "waste_diagnostics": {
+      "teacher_credit_overhead_pct": 0.0,
+      "admissible_list_share_pct": 11.45,
+      "sliding_history_share_pct": 7.91,
+      "rollout_detour_or_invalid_pct": 23.87,
+      "projected_token_savings_with_mfull_exec": 784,
+      "projected_token_savings_pct": 5.57
+    },
+    "wall_clock_sec": {
+      "total_sec": 75.04,
+      "mean_per_task_sec": 75.04,
+      "episode_rollout_sec": 50.15,
+      "credit_assignment_sec": 0.0,
+      "lora_update_sec": 24.89,
+      "eval_oracle_sec": 0.0
+    }
+  },
+  {
+    "run_name": "mfull_oattt_stream",
+    "n_tasks": 30,
+    "n_success": 15,
+    "tsr_pct": 50.0,
+    "total_turns": 996,
+    "invalid_turn_pct": 12.15,
+    "state_unchanged_turn_pct": 44.58,
+    "grand_total_tokens": 2895471,
+    "tokens_per_task": 96516,
+    "rollout_tokens": 820720,
+    "rollout_prompt_tokens": 787694,
+    "rollout_completion_tokens": 33026,
+    "teacher_credit_tokens": 1648632,
+    "lora_update_tokens": 426119,
+    "prompt_breakdown": {
+      "system_and_rules": 283860,
+      "memory_buffer": 0,
+      "task_and_obs": 149505,
+      "sliding_history": 194613,
+      "admissible_actions": 159716
+    },
+    "waste_diagnostics": {
+      "teacher_credit_overhead_pct": 56.94,
+      "admissible_list_share_pct": 5.52,
+      "sliding_history_share_pct": 6.72,
+      "rollout_detour_or_invalid_pct": 44.25,
+      "projected_token_savings_with_mfull_exec": 1751735,
+      "projected_token_savings_pct": 60.5
+    },
+    "wall_clock_sec": {
+      "total_sec": 11604.77,
+      "mean_per_task_sec": 386.83,
+      "episode_rollout_sec": 6775.39,
+      "credit_assignment_sec": 3166.58,
+      "lora_update_sec": 1662.8,
+      "eval_oracle_sec": 0.0
+    }
+  },
+  {
+    "run_name": "pilot_h_test",
+    "n_tasks": 20,
+    "n_success": 6,
+    "tsr_pct": 30.0,
+    "total_turns": 801,
+    "invalid_turn_pct": 11.86,
+    "state_unchanged_turn_pct": 56.55,
+    "grand_total_tokens": 1186551,
+    "tokens_per_task": 59328,
+    "rollout_tokens": 647711,
+    "rollout_prompt_tokens": 621835,
+    "rollout_completion_tokens": 25876,
+    "teacher_credit_tokens": 538840,
+    "lora_update_tokens": 0,
+    "prompt_breakdown": {
+      "system_and_rules": 228285,
+      "memory_buffer": 0,
+      "task_and_obs": 115546,
+      "sliding_history": 157421,
+      "admissible_actions": 120583
+    },
+    "waste_diagnostics": {
+      "teacher_credit_overhead_pct": 45.41,
+      "admissible_list_share_pct": 10.16,
+      "sliding_history_share_pct": 13.27,
+      "rollout_detour_or_invalid_pct": 54.52,
+      "projected_token_savings_with_mfull_exec": 619829,
+      "projected_token_savings_pct": 52.24
+    },
+    "wall_clock_sec": {
+      "total_sec": 4474.65,
+      "mean_per_task_sec": 223.73,
+      "episode_rollout_sec": 801.45,
+      "credit_assignment_sec": 115.3,
+      "lora_update_sec": 0.0,
+      "eval_oracle_sec": 3557.9
+    }
+  },
+  {
+    "run_name": "pilot_test",
+    "n_tasks": 1,
+    "n_success": 1,
+    "tsr_pct": 100.0,
+    "total_turns": 19,
+    "invalid_turn_pct": 0.0,
+    "state_unchanged_turn_pct": 42.11,
+    "grand_total_tokens": 93033,
+    "tokens_per_task": 93033,
+    "rollout_tokens": 18838,
+    "rollout_prompt_tokens": 18286,
+    "rollout_completion_tokens": 552,
+    "teacher_credit_tokens": 74195,
+    "lora_update_tokens": 0,
+    "prompt_breakdown": {
+      "system_and_rules": 5415,
+      "memory_buffer": 0,
+      "task_and_obs": 4595,
+      "sliding_history": 2894,
+      "admissible_actions": 5382
+    },
+    "waste_diagnostics": {
+      "teacher_credit_overhead_pct": 79.75,
+      "admissible_list_share_pct": 5.79,
+      "sliding_history_share_pct": 3.11,
+      "rollout_detour_or_invalid_pct": 42.48,
+      "projected_token_savings_with_mfull_exec": 76569,
+      "projected_token_savings_pct": 82.3
+    },
+    "wall_clock_sec": {
+      "total_sec": 256.96,
+      "mean_per_task_sec": 256.96,
+      "episode_rollout_sec": 24.76,
+      "credit_assignment_sec": 14.3,
+      "lora_update_sec": 0.0,
+      "eval_oracle_sec": 217.9
+    }
+  },
+  {
+    "run_name": "smoke_openai_server_1794203126",
+    "n_tasks": 20,
+    "n_success": 1,
+    "tsr_pct": 5.0,
+    "total_turns": 957,
+    "invalid_turn_pct": 4.18,
+    "state_unchanged_turn_pct": 91.22,
+    "grand_total_tokens": 826734,
+    "tokens_per_task": 41337,
+    "rollout_tokens": 826734,
+    "rollout_prompt_tokens": 803298,
+    "rollout_completion_tokens": 23436,
+    "teacher_credit_tokens": 0,
+    "lora_update_tokens": 0,
+    "prompt_breakdown": {
+      "system_and_rules": 272745,
+      "memory_buffer": 0,
+      "task_and_obs": 142340,
+      "sliding_history": 254510,
+      "admissible_actions": 133703
+    },
+    "waste_diagnostics": {
+      "teacher_credit_overhead_pct": 0.0,
+      "admissible_list_share_pct": 16.17,
+      "sliding_history_share_pct": 30.78,
+      "rollout_detour_or_invalid_pct": 91.99,
+      "projected_token_savings_with_mfull_exec": 113789,
+      "projected_token_savings_pct": 13.76
+    },
+    "wall_clock_sec": {
+      "total_sec": 1238.58,
+      "mean_per_task_sec": 61.93,
+      "episode_rollout_sec": 1238.58,
+      "credit_assignment_sec": 0.0,
+      "lora_update_sec": 0.0,
+      "eval_oracle_sec": 0.0
+    }
+  },
+  {
+    "run_name": "smoke_openai_server_1794205439",
+    "n_tasks": 1,
+    "n_success": 1,
+    "tsr_pct": 100.0,
+    "total_turns": 13,
+    "invalid_turn_pct": 0.0,
+    "state_unchanged_turn_pct": 30.77,
+    "grand_total_tokens": 12640,
+    "tokens_per_task": 12640,
+    "rollout_tokens": 12640,
+    "rollout_prompt_tokens": 12251,
+    "rollout_completion_tokens": 389,
+    "teacher_credit_tokens": 0,
+    "lora_update_tokens": 0,
+    "prompt_breakdown": {
+      "system_and_rules": 3705,
+      "memory_buffer": 0,
+      "task_and_obs": 3150,
+      "sliding_history": 1713,
+      "admissible_actions": 3683
+    },
+    "waste_diagnostics": {
+      "teacher_credit_overhead_pct": 0.0,
+      "admissible_list_share_pct": 29.14,
+      "sliding_history_share_pct": 13.55,
+      "rollout_detour_or_invalid_pct": 30.74,
+      "projected_token_savings_with_mfull_exec": 1544,
+      "projected_token_savings_pct": 12.22
+    },
+    "wall_clock_sec": {
+      "total_sec": 19.31,
+      "mean_per_task_sec": 19.31,
+      "episode_rollout_sec": 19.31,
+      "credit_assignment_sec": 0.0,
+      "lora_update_sec": 0.0,
+      "eval_oracle_sec": 0.0
+    }
+  },
+  {
+    "run_name": "smoke_openai_server_1794205570",
+    "n_tasks": 3,
+    "n_success": 2,
+    "tsr_pct": 66.67,
+    "total_turns": 72,
+    "invalid_turn_pct": 1.39,
+    "state_unchanged_turn_pct": 26.39,
+    "grand_total_tokens": 55047,
+    "tokens_per_task": 18349,
+    "rollout_tokens": 55047,
+    "rollout_prompt_tokens": 52920,
+    "rollout_completion_tokens": 2127,
+    "teacher_credit_tokens": 0,
+    "lora_update_tokens": 0,
+    "prompt_breakdown": {
+      "system_and_rules": 20520,
+      "memory_buffer": 0,
+      "task_and_obs": 9655,
+      "sliding_history": 13130,
+      "admissible_actions": 9615
+    },
+    "waste_diagnostics": {
+      "teacher_credit_overhead_pct": 0.0,
+      "admissible_list_share_pct": 17.47,
+      "sliding_history_share_pct": 23.85,
+      "rollout_detour_or_invalid_pct": 26.15,
+      "projected_token_savings_with_mfull_exec": 6631,
+      "projected_token_savings_pct": 12.05
+    },
+    "wall_clock_sec": {
+      "total_sec": 100.02,
+      "mean_per_task_sec": 33.34,
+      "episode_rollout_sec": 100.02,
+      "credit_assignment_sec": 0.0,
+      "lora_update_sec": 0.0,
+      "eval_oracle_sec": 0.0
+    }
+  },
+  {
+    "run_name": "smoke_openai_server_1794205802",
+    "n_tasks": 8,
+    "n_success": 5,
+    "tsr_pct": 62.5,
+    "total_turns": 215,
+    "invalid_turn_pct": 6.05,
+    "state_unchanged_turn_pct": 36.74,
+    "grand_total_tokens": 189818,
+    "tokens_per_task": 23727,
+    "rollout_tokens": 189818,
+    "rollout_prompt_tokens": 182881,
+    "rollout_completion_tokens": 6937,
+    "teacher_credit_tokens": 0,
+    "lora_update_tokens": 0,
+    "prompt_breakdown": {
+      "system_and_rules": 61275,
+      "memory_buffer": 0,
+      "task_and_obs": 36457,
+      "sliding_history": 44570,
+      "admissible_actions": 40579
+    },
+    "waste_diagnostics": {
+      "teacher_credit_overhead_pct": 0.0,
+      "admissible_list_share_pct": 21.38,
+      "sliding_history_share_pct": 23.48,
+      "rollout_detour_or_invalid_pct": 35.61,
+      "projected_token_savings_with_mfull_exec": 24733,
+      "projected_token_savings_pct": 13.03
+    },
+    "wall_clock_sec": {
+      "total_sec": 346.22,
+      "mean_per_task_sec": 43.28,
+      "episode_rollout_sec": 346.22,
+      "credit_assignment_sec": 0.0,
+      "lora_update_sec": 0.0,
+      "eval_oracle_sec": 0.0
+    }
+  },
+  {
+    "run_name": "smoke_openai_server_1794207036",
+    "n_tasks": 30,
+    "n_success": 15,
+    "tsr_pct": 50.0,
+    "total_turns": 944,
+    "invalid_turn_pct": 7.63,
+    "state_unchanged_turn_pct": 51.8,
+    "grand_total_tokens": 794518,
+    "tokens_per_task": 26484,
+    "rollout_tokens": 794518,
+    "rollout_prompt_tokens": 763990,
+    "rollout_completion_tokens": 30528,
+    "teacher_credit_tokens": 0,
+    "lora_update_tokens": 0,
+    "prompt_breakdown": {
+      "system_and_rules": 269040,
+      "memory_buffer": 0,
+      "task_and_obs": 150358,
+      "sliding_history": 181349,
+      "admissible_actions": 163243
+    },
+    "waste_diagnostics": {
+      "teacher_credit_overhead_pct": 0.0,
+      "admissible_list_share_pct": 20.55,
+      "sliding_history_share_pct": 22.83,
+      "rollout_detour_or_invalid_pct": 51.41,
+      "projected_token_savings_with_mfull_exec": 100112,
+      "projected_token_savings_pct": 12.6
+    },
+    "wall_clock_sec": {
+      "total_sec": 1353.58,
+      "mean_per_task_sec": 45.12,
+      "episode_rollout_sec": 1353.58,
+      "credit_assignment_sec": 0.0,
+      "lora_update_sec": 0.0,
+      "eval_oracle_sec": 0.0
+    }
+  },
+  {
+    "run_name": "smoke_openai_server_1795190688",
+    "n_tasks": 1,
+    "n_success": 0,
+    "tsr_pct": 0.0,
+    "total_turns": 50,
+    "invalid_turn_pct": 54.0,
+    "state_unchanged_turn_pct": 66.0,
+    "grand_total_tokens": 40182,
+    "tokens_per_task": 40182,
+    "rollout_tokens": 40182,
+    "rollout_prompt_tokens": 38798,
+    "rollout_completion_tokens": 1384,
+    "teacher_credit_tokens": 0,
+    "lora_update_tokens": 0,
+    "prompt_breakdown": {
+      "system_and_rules": 14250,
+      "memory_buffer": 0,
+      "task_and_obs": 7962,
+      "sliding_history": 7900,
+      "admissible_actions": 8686
+    },
+    "waste_diagnostics": {
+      "teacher_credit_overhead_pct": 0.0,
+      "admissible_list_share_pct": 21.62,
+      "sliding_history_share_pct": 19.66,
+      "rollout_detour_or_invalid_pct": 66.69,
+      "projected_token_savings_with_mfull_exec": 4802,
+      "projected_token_savings_pct": 11.95
+    },
+    "wall_clock_sec": {
+      "total_sec": 58.59,
+      "mean_per_task_sec": 58.59,
+      "episode_rollout_sec": 58.59,
+      "credit_assignment_sec": 0.0,
+      "lora_update_sec": 0.0,
+      "eval_oracle_sec": 0.0
+    }
+  }
+]
